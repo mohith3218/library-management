@@ -80,6 +80,13 @@ export async function dispatchLibraryChange(change, models, notify, revoke) {
       if (document?.userId) return notify([userRoom(document.userId)], "notifications");
       return;
     case "transactions":
+      if (
+        operationType === "update" &&
+        updateDescription?.updatedFields?.reminderRevision !== undefined &&
+        Object.keys(updateDescription.updatedFields).length === 1 &&
+        !updateDescription.removedFields?.length
+      )
+        return;
       return notify(
         document?.memberId ? [staff, userRoom(document.memberId)] : [staff],
         "transactions",

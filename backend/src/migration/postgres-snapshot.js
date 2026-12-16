@@ -364,7 +364,7 @@ export async function applyPostgresSnapshot({ db, models }, plan) {
     if (prior && prior.digest !== plan.digest)
       bad("The staging database contains a different import.");
     if (!prior) {
-      for (const collection of [...targetCollections, "recovery", "readReceipts"]) {
+      for (const collection of [...targetCollections, "recovery", "readReceipts", "coverAssets", "emailDeliveries"]) {
         if (await documentModel(models, collection).exists({}).session(session))
           bad("The initial import target must be empty.");
       }
@@ -394,6 +394,7 @@ export async function applyPostgresSnapshot({ db, models }, plan) {
     for (const collection of targetCollections) {
       const query = documentModel(models, collection).find().session(session);
       if (collection === "users") query.select("+loanRevision");
+      if (collection === "books") query.select("-coverAssetId");
       const documents = await query.lean();
       observed[collection] = documents;
       const expected = plan.tables[collection];

@@ -27,6 +27,7 @@ test-results/
 /backend/migration-data/
 /backend/exports/
 /backend/backups/
+/backend/mail-preview/
 
 # Local environment files and private keys
 .env

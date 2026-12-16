@@ -1,4 +1,5 @@
 import { ApiError } from "../utils/api-error.js";
+import { markCoverObsolete } from "../services/book-covers.js";
 import { nextNumber, requireStaff, searchPattern, writeAudit } from "./mongo-operations.js";
 const notFound = () => new ApiError(404, "BOOK_NOT_FOUND", "Book not found.");
 export function mongoCatalogueRepository({ db, models }) {
@@ -138,6 +139,8 @@ export function mongoCatalogueRepository({ db, models }) {
           throw new ApiError(409, "COPIES_IN_USE", "Return all copies before removing this book.");
         }
         book.archivedAt = new Date();
+        await markCoverObsolete(models, book.coverAssetId, session);
+        book.coverAssetId = undefined;
         await book.save({ session });
         await writeAudit(models, actor, "book.archived", String(id), session);
       });

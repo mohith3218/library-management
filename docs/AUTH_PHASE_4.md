@@ -14,7 +14,7 @@ if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend
 if (!(Test-Path backend/.env.local)) { Copy-Item backend/.env.example backend/.env.local }
 ```
 
-Set `VITE_AUTH_MODE=jwt` in `frontend/.env.local`. In `backend/.env.local`, set `LIBFLOW_AUTH_MODE=jwt`, `LIBFLOW_AUTH_ORIGIN=http://localhost:5173`, and enter your isolated replica-set MongoDB URI and database name in `MONGODB_URI` and `MONGODB_DB_NAME`. Use a new staging-specific 32-byte random JWT secret encoded as hex and set `LIBFLOW_SMTP_URL` and `LIBFLOW_MAIL_FROM` for an isolated mail sink supporting STARTTLS or implicit TLS.
+Set `VITE_AUTH_MODE=jwt` in `frontend/.env.local`. In `backend/.env.local`, set `LIBFLOW_AUTH_MODE=jwt`, `LIBFLOW_AUTH_ORIGIN=http://localhost:5173`, and enter your isolated replica-set MongoDB URI and database name in `MONGODB_URI` and `MONGODB_DB_NAME`. Use a new staging-specific 32-byte random JWT secret encoded as hex. In preview mode, recovery and enrollment links are saved to local `.eml` files. [Mail configuration](PHASE_8.md)
 
 ```powershell
 node --run dev

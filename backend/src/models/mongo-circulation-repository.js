@@ -1,4 +1,5 @@
 import { ApiError } from "../utils/api-error.js";
+import { queueLoanMail } from "../jobs/library-deliveries.js";
 import {
   addDays,
   defaultRules,
@@ -133,6 +134,7 @@ export function mongoCirculationRepository({ db, models }) {
             ),
           });
           await loan.save({ session });
+          await queueLoanMail(models, "issued", loan, session);
           await writeAudit(models, actor, "loan.issued", String(_id), session);
           return loan.toObject();
         });
@@ -180,6 +182,10 @@ export function mongoCirculationRepository({ db, models }) {
               })
             : null;
         if (fine) await fine.save({ session });
+        await queueLoanMail(models, "returned", loan, session, {
+          returnedOn: returnDate,
+          amountPaise,
+        });
         await writeAudit(models, actor, "loan.returned", String(id), session);
         return { loan: loan.toObject(), fine: fine?.toObject() ?? null };
       });
@@ -223,6 +229,11 @@ export function mongoCirculationRepository({ db, models }) {
         fine.paymentMode = mode;
         fine.collectedBy = actor;
         await fine.save({ session });
+        const loan = await models.transactions.findById(fine.transactionId).session(session).lean();
+        if (loan)
+          await queueLoanMail(models, "fine-paid", loan, session, {
+            amountPaise: fine.amountPaise,
+          });
         await writeAudit(models, actor, "fine.collected", String(fineId), session);
         return fine.toObject();
       });

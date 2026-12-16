@@ -17,6 +17,16 @@ export async function apiResult(work) {
   }
 }
 export const libraryApi = {
+  bookCover: (id) =>
+    authenticated((api, headers) =>
+      api.get(`/library/books/${id}/cover`, { headers, responseType: "blob" }),
+    ),
+  uploadBookCover: (id, file) => {
+    const data = new FormData();
+    data.append("cover", file);
+    return change("PUT", `/books/${id}/cover`, data);
+  },
+  removeBookCover: (id) => change("DELETE", `/books/${id}/cover`),
   profile: () => get("/profile"),
   updateProfile: (data) => change("PUT", "/profile", data),
   closeProfile: (password) => change("POST", "/profile/close", { password }),

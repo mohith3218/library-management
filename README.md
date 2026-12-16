@@ -12,7 +12,7 @@ if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend
 if (!(Test-Path backend/.env.local)) { Copy-Item backend/.env.example backend/.env.local }
 ```
 
-- For isolated MERN staging, set `VITE_AUTH_MODE=jwt` in `frontend/.env.local` and `LIBFLOW_AUTH_MODE=jwt` in `backend/.env.local`. Set `LIBFLOW_AUTH_ORIGIN=http://localhost:5173` and configure isolated MongoDB and SMTP in the backend env file. [MERN staging guide](docs/LIBRARY_PHASE_5.md)
+- For isolated MERN staging, set `VITE_AUTH_MODE=jwt` in `frontend/.env.local` and `LIBFLOW_AUTH_MODE=jwt` in `backend/.env.local`. Set `LIBFLOW_AUTH_ORIGIN=http://localhost:5173` and configure an isolated MongoDB replica set. The default preview mail mode saves local `.eml` files and book covers use MongoDB. [MERN staging guide](docs/LIBRARY_PHASE_5.md) · [Phase 8 configuration](docs/PHASE_8.md)
 - For Supabase rollback, set both mode switches to `supabase`. Set the authorized Supabase URL and service-role key in `backend/.env.local`. Set the matching public browser overrides in `frontend/.env.local` when using a different project than the frontend default. [Rollback API guide](backend/README.md)
 
 The backend loads `backend/.env` followed by `backend/.env.local`. Keep database credentials, JWT secrets, SMTP credentials, and service-role keys there or inject them into the backend process. If upgrading an existing checkout, move your local Vite settings from the root env file to `frontend/.env.local`.

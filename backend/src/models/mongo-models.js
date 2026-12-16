@@ -1,4 +1,5 @@
 import { Schema } from "mongoose";
+import { coverAsset, emailDelivery } from "./supporting-models.js";
 import {
   defaultRules,
   paymentModes,
@@ -75,6 +76,7 @@ const book = new Schema(
     category: optionalText,
     totalCopies: positive,
     availableCopies: natural,
+    coverAssetId: { type: String, match: uuidPattern },
     archivedAt: { type: Date, default: null },
     createdAt: stamp,
     sourceTimestamp,
@@ -124,6 +126,7 @@ const transaction = new Schema(
       validate: (value) => value === null || validDay(value),
     },
     renewCount: { ...natural, default: 0, max: 1 },
+    reminderRevision: { ...natural, required: false, select: false },
     status: { type: String, enum: ["issued", "returned"], required: true },
     requestId: { type: String, match: uuidPattern, default: undefined },
     createdAt: stamp,
@@ -243,6 +246,8 @@ export function registerMongoModels(db) {
     users: db.model("User", user, "users"),
     recovery: db.model("RecoveryCredential", recovery, "recovery_credentials"),
     books: db.model("Book", book, "books"),
+    coverAssets: db.model("BookCoverAsset", coverAsset, "book_cover_assets"),
+    emailDeliveries: db.model("EmailDelivery", emailDelivery, "email_deliveries"),
     categories: db.model("Category", category, "categories"),
     branches: db.model("Branch", branch, "branches"),
     academicYears: db.model("AcademicYear", year, "academic_years"),

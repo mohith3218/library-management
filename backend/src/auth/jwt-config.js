@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { createLibraryMailer } from "../services/library-mail.js";
 export function jwtConfig(env = process.env) {
   const secret = env.LIBFLOW_JWT_SECRET ?? "";
   if (!/^[a-fA-F0-9]{64,}$/.test(secret))
@@ -17,18 +17,15 @@ export function jwtConfig(env = process.env) {
   ) {
     throw new Error("Configure an exact HTTPS origin, or a development loopback origin.");
   }
-  const smtp = env.LIBFLOW_SMTP_URL;
-  const from = env.LIBFLOW_MAIL_FROM;
-  if (!smtp || !from) throw new Error("Configure SMTP and the authentication sender address.");
-  const transport = nodemailer.createTransport(smtp, { requireTLS: true });
+  const sendMail = createLibraryMailer(env);
   return {
     secret,
     origin: url.origin,
     secure,
     bcryptCost: 12,
+    sendMail,
     async sendReset(email, link) {
-      await transport.sendMail({
-        from,
+      await sendMail({
         to: email,
         subject: "Set your LibFlow 360 password",
         text:

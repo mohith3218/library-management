@@ -2,7 +2,7 @@
 
 For the Phase 3 MongoDB models, Atlas setup, isolated test suite and staging importer, see the [database guide](../docs/DATABASE.md).
 
-This JavaScript workspace runs Express 5. For JWT authentication, MongoDB library endpoints and staging setup, see the [MERN staging guide](../docs/LIBRARY_PHASE_5.md). The account endpoints below apply to Supabase rollback mode.
+This JavaScript workspace runs Express 5. JWT mode provides scheduled loan reminders, a persistent email outbox, and authenticated book-cover endpoints. The account endpoints below apply to Supabase rollback mode. [MERN staging guide](../docs/LIBRARY_PHASE_5.md) · [Phase 8 supporting services and API](../docs/PHASE_8.md)
 
 ## Run
 

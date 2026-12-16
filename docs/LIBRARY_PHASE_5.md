@@ -6,7 +6,7 @@ The MERN staging app serves all 18 existing page URLs in the existing desktop an
 
 ## Run MERN staging
 
-Use Node.js 22.18 or 24+, Bun, an isolated replica-set MongoDB database, and an isolated SMTP sink with TLS. Run these commands from the application directory.
+Use Node.js 22.18 or 24+, Bun, and an isolated replica-set MongoDB database. Run these commands from the application directory.
 
 ```powershell
 bun install --frozen-lockfile
@@ -14,7 +14,7 @@ if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend
 if (!(Test-Path backend/.env.local)) { Copy-Item backend/.env.example backend/.env.local }
 ```
 
-Set `VITE_AUTH_MODE=jwt` in `frontend/.env.local`. In `backend/.env.local`, set `LIBFLOW_AUTH_MODE=jwt`, `LIBFLOW_AUTH_ORIGIN=http://localhost:5173`, and the server-only `MONGODB_URI`, `MONGODB_DB_NAME`, `LIBFLOW_JWT_SECRET`, `LIBFLOW_SMTP_URL`, and `LIBFLOW_MAIL_FROM`. Open the exact configured origin. Vite forwards `/api/v1` to Express. See the [authentication guide](AUTH_PHASE_4.md) for secure values and enrollment for an authorized existing UUID.
+Set `VITE_AUTH_MODE=jwt` in `frontend/.env.local`. In `backend/.env.local`, set `LIBFLOW_AUTH_MODE=jwt`, `LIBFLOW_AUTH_ORIGIN=http://localhost:5173`, and the server-only `MONGODB_URI`, `MONGODB_DB_NAME`, and `LIBFLOW_JWT_SECRET`. Open the exact configured origin. Vite forwards `/api/v1` to Express. The default preview transport works without SMTP credentials. [Authentication guide](AUTH_PHASE_4.md) · [Mail configuration](PHASE_8.md)
 
 ```powershell
 node --run dev
@@ -61,6 +61,9 @@ Library paths are relative to `/api/v1/library`. Every endpoint requires a JWT b
 | GET `/books` | All active roles | Optional `q`, `page` (zero-based), `pageSize` (up to 200). Returns results and total. |
 | POST `/books`, PUT `/books/:id` | Staff | `title`, `author`, nullable `category`, integer `totalCopies` |
 | DELETE `/books/:id` | Staff | Archives the title when all copies have been returned. |
+| GET `/books/:id/cover` | All active roles | Reads the current normalized WebP cover. |
+| PUT `/books/:id/cover` | Staff | Uploads or replaces the cover from one multipart `cover` image. |
+| DELETE `/books/:id/cover` | Staff | Removes the current cover and queues asset cleanup. |
 | GET `/academics` | All active roles | Categories, branches and academic years |
 | POST `/categories`, PUT `/categories/:id` | Staff | `name` |
 | DELETE `/categories/:id` | Staff | Removes an unreferenced academic category. |

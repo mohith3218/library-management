@@ -46,7 +46,16 @@ export async function authenticated(request) {
   try {
     return (await request(api, { Authorization: "Bearer " + usedToken })).data;
   } catch (error) {
-    if (!unauthorized(error) || authError(error)?.data?.code !== "AUTH_REQUIRED") throw error;
+    if (!unauthorized(error)) throw error;
+    let details = authError(error)?.data;
+    if (details instanceof Blob) {
+      try {
+        details = JSON.parse(await details.text());
+      } catch {
+        throw error;
+      }
+    }
+    if (details?.code !== "AUTH_REQUIRED") throw error;
     if (usedToken === token) await refresh();
     return (await request(api, { Authorization: "Bearer " + token })).data;
   }

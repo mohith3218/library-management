@@ -76,6 +76,7 @@ const fineView = (fine) => ({
   },
 });
 const bookView = (b) => ({
+  coverAssetId: b.coverAssetId ?? null,
   id: b._id,
   title: b.title,
   author: b.author,

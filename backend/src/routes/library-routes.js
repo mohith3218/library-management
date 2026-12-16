@@ -12,9 +12,12 @@ import {
 } from "../controllers/library-controller.js";
 import { chief, jwtSession, sameOrigin, staff } from "../middleware/jwt-session.js";
 import { jsonBody, validate } from "../middleware/validation.js";
+import { coverUpload } from "../middleware/cover-upload.js";
 import { paymentModes, statuses, uuidPattern, validDay } from "../models/library-values.js";
 import { libraryService, profileView } from "../services/library-service.js";
 import { ApiError } from "../utils/api-error.js";
+import { bookCoverService } from "../services/book-covers.js";
+import { createCoverStorage } from "../services/cover-storage.js";
 const text = (key, max, min = 1) => body(key).isString().bail().trim().isLength({ min, max });
 const integer = (key, min, max) =>
   body(key).custom((v) => typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max);
@@ -49,10 +52,16 @@ const urls = (v) => {
     url && ["https:", "http:"].includes(url.protocol) && !url.username && !url.password,
   );
 };
-export function libraryRoutes(database, auth, config) {
+export function libraryRoutes(
+  database,
+  auth,
+  config,
+  storage = createCoverStorage(database.models, {}),
+) {
   const r = Router();
   const svc = libraryService(database);
   const { catalogue, circulation, library } = svc;
+  const covers = bookCoverService(database, storage);
   r.use(sameOrigin(config.origin), jwtSession(auth));
   r.get(
     "/profile",
@@ -132,6 +141,24 @@ export function libraryRoutes(database, auth, config) {
     [id],
     validate,
     mutate((u, req) => catalogue.archiveBook(u._id, recordId(req))),
+  );
+  r.get("/books/:id/cover", [id], validate, async (req, res) => {
+    res.type("image/webp").send(await covers.read(recordId(req)));
+  });
+  r.put(
+    "/books/:id/cover",
+    staff,
+    [id],
+    validate,
+    coverUpload,
+    read((u, req) => covers.replace(u._id, recordId(req), req.file)),
+  );
+  r.delete(
+    "/books/:id/cover",
+    staff,
+    [id],
+    validate,
+    mutate((u, req) => covers.remove(u._id, recordId(req))),
   );
   r.get(
     "/academics",

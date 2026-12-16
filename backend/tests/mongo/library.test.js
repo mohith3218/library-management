@@ -395,7 +395,12 @@ describe("MongoDB repositories and migration", () => {
     await plan.validate();
     expect(await mongo.models.users.countDocuments()).toBe(0);
     expect((await applyPostgresSnapshot(mongo, plan)).applied).toBe(true);
+    const coverAssetId = randomUUID();
+    await mongo.models.books.updateOne({ _id: 12 }, { $set: { coverAssetId } });
+    await mongo.models.transactions.updateOne({ _id: 15 }, { $inc: { reminderRevision: 1 } });
     expect((await applyPostgresSnapshot(mongo, plan)).applied).toBe(false);
+    expect((await mongo.models.books.findById(12)).coverAssetId).toBe(coverAssetId);
+    expect((await mongo.models.transactions.findById(15).select("+reminderRevision")).reminderRevision).toBe(1);
     expect(await mongo.models.users.exists({ _id: student })).toBeTruthy();
     expect(await mongo.models.users.findById(student).lean()).toMatchObject({
       createdAt: new Date("2026-12-01T09:00:00.123Z"),

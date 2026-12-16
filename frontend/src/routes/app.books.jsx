@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { getSupabase } from "@/integrations/supabase/client";
 import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
+import { BookCover, BookCoverEditor } from "@/components/book-cover";
 import { isStaffRole, useAuth } from "@/lib/auth-context";
 import {
   Confirm,
@@ -154,12 +155,17 @@ export default function Books() {
         <div className="space-y-2">
           {rows.map((b) => (
             <div key={b.id} className="card-surface flex items-center justify-between gap-3 p-4">
-              <div className="min-w-0">
-                <p className="truncate font-medium">{b.title}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {b.author}
-                  {b.category ? ` · ${b.category}` : ""}
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                {jwtMode && (
+                  <BookCover book={b} className="h-14 w-10 shrink-0 rounded object-cover" />
+                )}
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{b.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {b.author}
+                    {b.category ? ` · ${b.category}` : ""}
+                  </p>
+                </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <span
@@ -253,6 +259,18 @@ export default function Books() {
             {busy && <Spinner />} Save
           </button>
         </form>
+        {jwtMode && edit?.id && (
+          <BookCoverEditor
+            key={edit.id}
+            book={edit}
+            onChange={(coverAssetId) => {
+              setEdit((current) =>
+                current?.id === edit.id ? { ...current, coverAssetId } : current,
+              );
+              void load();
+            }}
+          />
+        )}
       </Modal>
       <Confirm
         open={!!del}

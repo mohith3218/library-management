@@ -6,25 +6,27 @@
     "node": "^22.18.0 || >=24.0.0"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=../.env --env-file-if-exists=../.env.local --env-file-if-exists=.env --env-file-if-exists=.env.local src/server.ts",
-    "start": "node --env-file-if-exists=../.env --env-file-if-exists=../.env.local --env-file-if-exists=.env --env-file-if-exists=.env.local src/server.ts",
-    "test": "vitest run --root .. backend/tests",
-    "typecheck": "tsc --noEmit -p ../tsconfig.json",
-    "test:mongo": "vitest run --config vitest.mongo.config.ts",
-    "mongo:check": "node --env-file-if-exists=../.env --env-file-if-exists=../.env.local --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-mongo.ts",
-    "mongo:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=../.env.local --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate-postgres.ts"
+    "dev": "node --watch --env-file-if-exists=.env --env-file-if-exists=.env.local src/server.js",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local src/server.js",
+    "test": "vitest run --config ../frontend/vitest.config.js backend/tests",
+    "test:mongo": "vitest run --config vitest.mongo.config.js",
+    "mongo:check": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-mongo.js",
+    "mongo:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate-postgres.js",
+    "auth:enable-recovery": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/enable-jwt-recovery.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "express-rate-limit": "^8.2.0",
     "express-validator": "^7.3.0",
-    "mongoose": "^9.0.0"
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.0.0",
+    "nodemailer": "^8.0.0",
+    "socket.io": "^4.8.0"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
     "mongodb-memory-server-core": "^11.0.0"
   }
 }

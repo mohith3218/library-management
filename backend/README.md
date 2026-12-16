@@ -1,25 +1,23 @@
 # LibFlow 360 API
 
-For the Phase 3 MongoDB models, Atlas setup, isolated test suite and staging importer, see the [database guide](DATABASE.md).
+For the Phase 3 MongoDB models, Atlas setup, isolated test suite and staging importer, see the [database guide](../docs/DATABASE.md).
 
-This TypeScript workspace runs Express 5. The six account operations use the existing Supabase Auth service and PostgreSQL data. All other library screens continue to use their existing Supabase clients, queries and Realtime subscriptions.
+This JavaScript workspace runs Express 5. For JWT authentication, MongoDB library endpoints and staging setup, see the [MERN staging guide](../docs/LIBRARY_PHASE_5.md). The account endpoints below apply to Supabase rollback mode.
 
 ## Run
 
-Install from the application root with `bun install --frozen-lockfile`. Use Node.js 22.18+ in the 22 series or Node.js 24+. Copy the root `.env.example` to `.env.local` for a full local setup. The backend also accepts settings from `backend/.env.local` when run separately. Set `SUPABASE_URL` and `LIBFLOW_SERVICE_ROLE_KEY` for the authorized project. Provide `SUPABASE_PUBLISHABLE_KEY` for password confirmation if available. Without an explicit public key, the backend reuses the server credential on an isolated client for confirmation. Keep the service-role key in server environment variables only.
+Install from the application root with `bun install --frozen-lockfile`. Use Node.js 22.18+ in the 22 series or Node.js 24+. Copy `backend/.env.example` to `backend/.env.local` for local backend settings. The backend commands load `backend/.env` followed by `backend/.env.local`. For Supabase rollback, set `SUPABASE_URL` and `LIBFLOW_SERVICE_ROLE_KEY` for the authorized project. Optionally set `SUPABASE_PUBLISHABLE_KEY` for password confirmation.
 
-Run these commands from the application root.
+Run these commands from the application root to start Express directly.
 
-```sh
-bun run dev
-bun run start:api
-bun run typecheck
-bun run test
+```powershell
+Set-Location backend
+node --run dev
 ```
 
-`dev` runs both servers. Use `start:api` instead when you want Express by itself. It listens on loopback port 8787 by default. Vite proxies `/api/v1/*` to Express in dev and preview. When serving the sites at different origins, configure `VITE_API_BASE_URL` with the absolute API URL including `/api/v1`, and put the frontend origin in the API’s comma-separated `LIBFLOW_ALLOWED_ORIGINS`. Same-origin hosting can keep the default relative API prefix and proxy matching requests to Express.
+Use `node --run start` from `backend/` to run without file watching. From the project root, `node --run dev` starts both servers and `node --run start:api` starts Express alone. Express listens on loopback port 8787 by default. Vite proxies `/api/v1/*` to Express in dev and preview. For a separate-origin Supabase rollback deployment, set the frontend `VITE_API_BASE_URL` to the absolute API URL including `/api/v1` and add the frontend origin to the backend `LIBFLOW_ALLOWED_ORIGINS`. JWT uses a same-origin proxy.
 
-`LIBFLOW_API_PROXY_TARGET` controls Vite’s proxy target when it differs from the default loopback target. The backend reads `LIBFLOW_API_HOST` and `PORT`. Set `LIBFLOW_TRUST_PROXY_HOPS` only when the backend is reachable exclusively through that many trusted proxies. Recovery rate limiting uses in-process state. Configure a shared store before scaling multiple API instances.
+Set `LIBFLOW_API_PROXY_TARGET` in the frontend env file if the API listens on a different origin. The backend reads `LIBFLOW_API_HOST` and `PORT`. Set `LIBFLOW_TRUST_PROXY_HOPS` only when the backend is reachable exclusively through that many trusted proxies. Recovery rate limiting uses in-process state. Configure a shared store before scaling multiple API instances.
 
 ## Endpoints
 
@@ -44,7 +42,7 @@ Errors use `{ "ok": false, "code": "...", "message": "..." }`. Common statuses a
 | Directory | Responsibility |
 | --- | --- |
 | `src/config/` | Environment parsing and server-side Supabase client initialization |
-| `src/models/` | Account repository contract and its current PostgreSQL/Supabase adapter |
+| `src/models/` | Mongoose models and repository implementations, including the Supabase rollback adapter |
 | `src/controllers/` | HTTP response handling and selection of validated inputs |
 | `src/routes/` | REST resource and action routes |
 | `src/middleware/` | Authentication, roles, origin handling, validation and errors |
@@ -52,6 +50,6 @@ Errors use `{ "ok": false, "code": "...", "message": "..." }`. Common statuses a
 | `src/utils/` | Safe public error type |
 | `tests/` | Integration tests that run Express and a local Supabase HTTP fixture |
 
-`AccountRepository` has both Supabase and Mongoose implementations. Supabase Auth identity methods live in a separate service. The active application continues to use the Supabase repository and the existing PostgreSQL recovery functions.
+The account repository has both Supabase and Mongoose implementations. Supabase Auth identity methods live in a separate service. Rollback mode uses the Supabase repository and the existing PostgreSQL recovery functions.
 
 Writing a Supabase Auth password and updating its PostgreSQL profile are separate requests. Staff resets set the forced-change flag first, so a failed flag write leaves the password alone. If the later password update fails, the forced-change flag can remain set.

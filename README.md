@@ -1,46 +1,60 @@
 # LibFlow 360
 
-Digital Library Management System
+LibFlow 360 is a digital library management system. The frontend uses React, JSX, Vite, React Router, and Tailwind CSS. The backend uses JavaScript, Node.js, Express, MongoDB, Mongoose, JWT, and bcrypt. Axios connects the two workspaces. Supabase remains available as a rollback mode.
 
-LibFlow 360 uses React, Vite, React Router DOM, TypeScript and Tailwind CSS v4. Its Express API handles privileged account operations, and Axios connects those operations to the frontend. Supabase still provides browser authentication, the current PostgreSQL library functions and Realtime updates.
+## Install and configure on Windows
+
+Use Node.js 22.18+ in the 22 series or Node.js 24+, and Bun for the pinned dependency install. Open PowerShell in the directory containing this README.
+
+```powershell
+bun install --frozen-lockfile
+if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
+if (!(Test-Path backend/.env.local)) { Copy-Item backend/.env.example backend/.env.local }
+```
+
+- For isolated MERN staging, set `VITE_AUTH_MODE=jwt` in `frontend/.env.local` and `LIBFLOW_AUTH_MODE=jwt` in `backend/.env.local`. Set `LIBFLOW_AUTH_ORIGIN=http://localhost:5173` and configure isolated MongoDB and SMTP in the backend env file. [MERN staging guide](docs/LIBRARY_PHASE_5.md)
+- For Supabase rollback, set both mode switches to `supabase`. Set the authorized Supabase URL and service-role key in `backend/.env.local`. Set the matching public browser overrides in `frontend/.env.local` when using a different project than the frontend default. [Rollback API guide](backend/README.md)
+
+The backend loads `backend/.env` followed by `backend/.env.local`. Keep database credentials, JWT secrets, SMTP credentials, and service-role keys there or inject them into the backend process. If upgrading an existing checkout, move your local Vite settings from the root env file to `frontend/.env.local`.
 
 ## Run locally
 
-Use Node.js 22.18 or newer and Bun. From this project directory, install the exact versions in `bun.lock`.
-
-```sh
-bun install --frozen-lockfile
-bun run dev
+```powershell
+node --run dev
 ```
 
-The dev command starts Vite and Express together. For account recovery and privileged account operations, copy `.env.example` to `.env.local` and set `SUPABASE_URL` and `LIBFLOW_SERVICE_ROLE_KEY` for the same Supabase project the browser uses. Keep the service-role key on the server. `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are optional public overrides for a different authorized project.
+With npm available, `npm run dev` runs the same script after installation. To use separate terminals, run `node --run dev:web` and `node --run dev:api` from the project root. For Express without watch mode, run `node --run start:api`.
 
-```sh
-bun run typecheck
-bun run test
-bun run build
-bun run preview
+Open `http://localhost:5173`. Vite proxies `/api/v1` to Express on `127.0.0.1:8787`. For a different Express port, set `LIBFLOW_API_PROXY_TARGET` in `frontend/.env.local`. Open the exact browser origin configured for JWT mode.
+
+In MERN mode the same proxy handles `/socket.io` WebSocket upgrades. Live updates use MongoDB change streams and JWT-authenticated connections. [Phase 7 event and proxy documentation](docs/PHASE_7.md)
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8787/api/v1/health
+node --run lint
+node --run test
+node --run build
+Push-Location backend
+node --run test:mongo
+Pop-Location
 ```
 
-Vite proxies `/api/v1/*` to Express in development and preview. Run `bun run start:api` to start just Express. The health check is `GET /api/v1/health` on port 8787 by default. A production SPA can proxy that prefix to Express or use `VITE_API_BASE_URL` with an explicitly allowed web origin. See the [API reference](backend/README.md) for endpoints and configuration.
-
-The MongoDB repositories and staging importer are documented in the [database guide](backend/DATABASE.md), including the separate replica-set test command. The current application data path still uses Supabase.
-
-## Institution branding
-
-The default identity is LibFlow 360 · Digital Library Management System. To show an institution name or logo in the web interface, set `VITE_INSTITUTION_NAME` or `VITE_INSTITUTION_LOGO_URL` in `.env.local` and rebuild. For a local logo, place the image in `public/` and use its root-relative URL. The app favicon and install manifest use the LibFlow 360 identity.
+`node --run build` emits the frontend to `frontend/dist/`. Use `node --run preview` to run the build with Express. For local JWT preview, match `LIBFLOW_AUTH_ORIGIN` to the preview URL, usually `http://localhost:4173`. [MongoDB testing and migration guide](docs/DATABASE.md)
 
 ## Project structure
 
 | Location | Purpose |
 | --- | --- |
-| `index.html`, `src/main.tsx` | Static HTML and the Vite React entry point |
-| `src/router.tsx`, `src/route-layout.tsx`, `src/routes/` | Page URLs, authentication loader, shared layout and existing screens |
-| `src/styles.css`, `src/lib/`, `src/components/` | Design tokens, shared UI and application context |
-| `src/integrations/supabase/` | Browser Supabase client and Axios account API client |
-| `backend/`, `shared/account-api.ts` | Express MVC workspace and shared account request and response types |
-| `public/` | App icons, install manifest and offline service worker |
-| `src/test/`, `backend/tests/` | Frontend routing and Express integration tests |
+| `frontend/src/`, `frontend/public/` | React entry point, pages, components, hooks, styling, and PWA assets |
+| `frontend/vite.config.js`, `frontend/vitest.config.js` | Frontend build and repository regression test configuration |
+| `backend/src/server.js`, `backend/src/` | Native Node.js entry point, Express routes, services, authentication, and Mongoose repositories |
+| `backend/scripts/`, `backend/tests/` | Database tools and integration tests |
+| `shared/account-api.js` | Shared public API prefix |
+| `docs/` | Migration reports, setup guides, and Phase 6 file inventory |
+
+## Branding
+
+The default identity is LibFlow 360. The existing optional institution settings use `VITE_INSTITUTION_NAME` and `VITE_INSTITUTION_LOGO_URL` in `frontend/.env.local`. Local images can be placed in `frontend/public/` and referenced by a root-relative URL.
 
 ## Credits
 

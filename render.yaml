@@ -2,6 +2,7 @@ services:
   - type: web
     name: libflow-360
     runtime: node
+    plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /api/v1/health/ready

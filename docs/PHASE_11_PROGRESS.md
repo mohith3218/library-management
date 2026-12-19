@@ -39,3 +39,15 @@ The local route walkthrough displayed 18/18 direct URLs. Both /api/v1/health/liv
 The full regression and requested security verification remain incomplete. Public deployment is still gated by the user's pre-deployment criteria. Render or Atlas resources have not been created. No live URL is available. Free Render instances sleep after inactivity and cannot be considered an always-running production scheduler.
 
 Next: finish the remaining verification through an authorized quality process. After the quality gate is satisfied, obtain the user's hosting-account participation and separate deployment/push approval. Review docs/PHASE_11.md for the prepared architecture and current limitations.
+
+## Deployment-readiness continuation
+
+- Starting local checkpoint 1ae371d.
+- Portable source ZIP was previously delivered and verified by clean extraction, npm ci and build. No new archive was generated.
+- Additional selected isolated MongoDB regression: 11 passed and 15 skipped across 4 files. Covered schema/index setup, catalogue and academic operations, snapshot migration, reminder scheduling and delivery retries, HTTP circulation, reporting/settings and no broadcast from rolled-back transactions.
+- The existing Render blueprint omitted the compute plan. Render's official Blueprint reference states a new web service defaults to a paid compute plan when omitted. Added explicit plan: free. Prettier's YAML parser accepted the updated configuration. Build/start commands, readiness path, server bind address and static React/Socket.IO wiring were checked against the source.
+- Atlas Free is available as a small sandbox replica set. Render Free is available for demonstration use with inactive-service sleep and restricted standard SMTP ports. Source references: https://www.mongodb.com/docs/atlas/manage-clusters/ ; https://render.com/docs/blueprint-spec ; https://render.com/docs/free.
+- No Atlas/Render resources created, no credentials entered, no payment, no public deployment. Full current regression and security-focused verification remain incomplete. The user's explicit quality requirement prevents live deployment before these checks complete. The first Chief Librarian setup on an empty database remains unverified.
+
+Resume: finish the outstanding verification in an authorized process, then obtain the hosting account authentication and explicit approval for the intended public deployment. There is no public URL yet.
+Previously approved checkpoint 1ae371d was pushed and verified on origin/phase-9-finalization. The new Render free-plan correction and additional verification are recorded as a subsequent local checkpoint pending publication approval.

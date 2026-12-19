@@ -1,19 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
-import {
-  Empty,
-  ErrorBox,
-  PageHeader,
-  SkeletonList,
-  fmtDate,
-  rupee,
-  today,
-  useDebounced,
-  useRealtime,
-} from "@/lib/ui";
+import { Empty, ErrorBox, PageHeader, SkeletonList } from "@/lib/ui";
+import { fmtDate, rupee, useDebounced, useRealtime } from "@/lib/ui-helpers";
 export default function Returns() {
   const [q, setQ] = useState("");
   const dq = useDebounced(q);
@@ -21,27 +10,7 @@ export default function Returns() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(null);
   const load = useCallback(async () => {
-    if (jwtMode) {
-      const { data, error } = await apiResult(libraryApi.activeLoans(dq.trim()));
-      if (error) {
-        setErr(error.message);
-        return;
-      }
-      setErr("");
-      setRows(data ?? []);
-      return;
-    }
-    let query = getSupabase()
-      .from("v_transactions")
-      .select("*")
-      .eq("status", "issued")
-      .order("due_date")
-      .limit(100);
-    if (dq.trim()) {
-      const s = dq.trim().replace(/[,()]/g, " ");
-      query = query.or(`member_name.ilike.%${s}%,roll_number.ilike.%${s}%,book_title.ilike.%${s}%`);
-    }
-    const { data, error } = await query;
+    const { data, error } = await apiResult(libraryApi.activeLoans(dq.trim()));
     if (error) {
       setErr(error.message);
       return;
@@ -55,20 +24,16 @@ export default function Returns() {
   useRealtime(["transactions"], () => void load(), "returns");
   async function ret(t) {
     setBusy(t.id);
-    const { data, error } = await (jwtMode
-      ? apiResult(libraryApi.returnLoan(t.id).then(({ fine }) => fine))
-      : getSupabase().rpc("return_book", { p_tx: t.id, p_return: today() }));
+    const { data, error } = await apiResult(libraryApi.returnLoan(t.id));
     setBusy(null);
     if (error) return toast.error(error.message);
-    const fine = typeof data === "number" ? data : t.fine_amount;
+    const fine = data?.fine ?? 0;
     toast.success(fine > 0 ? `Returned. Fine charged: ${rupee(fine)}` : "Returned. No fine.");
     void load();
   }
   async function renew(t) {
     setBusy(t.id);
-    const { error } = await (jwtMode
-      ? apiResult(libraryApi.renew(t.id))
-      : getSupabase().rpc("renew_book", { p_tx: t.id }));
+    const { error } = await apiResult(libraryApi.renew(t.id));
     setBusy(null);
     if (error) return toast.error(error.message);
     toast.success("Renewed");

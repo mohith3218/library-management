@@ -10,8 +10,8 @@ export function allowBrowserOrigins(allowedOrigins) {
     }
     callback(null, {
       origin: origin || false,
-      methods: ["GET", "HEAD", "POST", "DELETE"],
-      allowedHeaders: ["Accept", "Authorization", "Content-Type"],
+      methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+      allowedHeaders: ["Accept", "Authorization", "Content-Type", "X-LibFlow-CSRF"],
       exposedHeaders: ["Retry-After"],
     });
   });

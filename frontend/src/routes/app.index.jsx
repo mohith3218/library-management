@@ -1,19 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
 import { isStaffRole, useAuth } from "@/lib/auth-context";
-import {
-  Empty,
-  ErrorBox,
-  PageHeader,
-  SkeletonList,
-  errText,
-  fmtDate,
-  loadSettings,
-  rupee,
-  useRealtime,
-} from "@/lib/ui";
+import { Empty, ErrorBox, PageHeader, SkeletonList } from "@/lib/ui";
+import { errText, fmtDate, loadSettings, rupee, useRealtime } from "@/lib/ui-helpers";
 export default function Dashboard() {
   const { role } = useAuth();
   return isStaffRole(role) ? <StaffDash /> : <MemberDash />;
@@ -60,34 +49,11 @@ function StaffDash() {
   const [err, setErr] = useState("");
   const load = useCallback(async () => {
     try {
-      if (jwtMode) {
-        const { data, error } = await apiResult(libraryApi.dashboard());
-        if (!data) throw error;
-        setStats(data.stats);
-        setLatest(data.recent);
-        setOverdue(data.overdue);
-        setErr("");
-        return;
-      }
-      const [s, l, o] = await Promise.all([
-        getSupabase().rpc("dashboard_stats"),
-        getSupabase()
-          .from("v_transactions")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(5),
-        getSupabase()
-          .from("v_transactions")
-          .select("*")
-          .eq("is_overdue", true)
-          .eq("status", "issued")
-          .order("due_date")
-          .limit(20),
-      ]);
-      if (s.error) throw s.error;
-      setStats(s.data);
-      setLatest(l.data ?? []);
-      setOverdue(o.data ?? []);
+      const { data, error } = await apiResult(libraryApi.dashboard());
+      if (!data) throw error;
+      setStats(data.stats);
+      setLatest(data.recent);
+      setOverdue(data.overdue);
       setErr("");
     } catch (e) {
       setErr(errText(e));
@@ -96,11 +62,7 @@ function StaffDash() {
   useEffect(() => {
     void load();
   }, [load]);
-  useRealtime(
-    jwtMode ? ["books", "transactions", "fines", "members"] : ["books", "transactions", "fines"],
-    () => void load(),
-    "dash",
-  );
+  useRealtime(["books", "transactions", "fines", "members"], () => void load(), "dash");
   if (err) return <ErrorBox text={err} onRetry={load} />;
   return (
     <>
@@ -152,54 +114,28 @@ function StaffDash() {
   );
 }
 function MemberDash() {
-  const { userId, role } = useAuth();
+  const { role } = useAuth();
   const [loans, setLoans] = useState(null);
   const [pending, setPending] = useState(0);
   const [ann, setAnn] = useState([]);
   const [warn, setWarn] = useState(2);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
-    if (jwtMode) {
-      const { data, error } = await apiResult(
-        Promise.all([libraryApi.myLoans(), libraryApi.myFines(), libraryApi.announcements()]),
-      );
-      if (!data) {
-        setError(error?.message ?? "Unable to load your dashboard.");
-        return;
-      }
-      const [loans, fines, notices] = data;
-      setLoans(
-        loans
-          .filter((l) => l.status === "issued")
-          .sort((a, b) => a.due_date.localeCompare(b.due_date)),
-      );
-      setPending(fines.filter((f) => !f.paid).reduce((sum, f) => sum + f.amount, 0));
-      setAnn(notices.slice(0, 3));
-      setError("");
+    const { data, error } = await apiResult(
+      Promise.all([libraryApi.myLoans(), libraryApi.myFines(), libraryApi.announcements()]),
+    );
+    if (!data) {
+      setError(error?.message ?? "Unable to load your dashboard.");
       return;
     }
-    const [l, f, a] = await Promise.all([
-      getSupabase()
-        .from("v_transactions")
-        .select("*")
-        .eq("member_id", userId)
-        .eq("status", "issued")
-        .order("due_date"),
-      getSupabase()
-        .from("fines")
-        .select("amount, transactions!inner(member_id)")
-        .eq("paid", false)
-        .eq("transactions.member_id", userId),
-      getSupabase()
-        .from("announcements")
-        .select("*")
-        .order("posted_at", { ascending: false })
-        .limit(3),
-    ]);
-    setLoans(l.data ?? []);
-    setPending((f.data ?? []).reduce((s, r) => s + Number(r.amount), 0));
-    setAnn(a.data ?? []);
-  }, [userId]);
+    const [loans, fines, notices] = data;
+    setLoans(
+      loans.filter((loan) => loan.status === "issued").sort((a, b) => a.due_date.localeCompare(b.due_date)),
+    );
+    setPending(fines.filter((fine) => !fine.paid).reduce((sum, fine) => sum + fine.amount, 0));
+    setAnn(notices.slice(0, 3));
+    setError("");
+  }, []);
   useEffect(() => {
     void load();
     loadSettings()
@@ -207,16 +143,11 @@ function MemberDash() {
       .catch(() => {});
   }, [load]);
   useRealtime(["transactions", "fines", "announcements"], () => void load(), "mdash");
-  useRealtime(
-    ["settings"],
-    () => {
-      loadSettings()
-        .then((s) => setWarn(s.warning_days_before_due))
-        .catch(() => {});
-    },
-    "socket-member-rules",
-    false,
-  );
+  useRealtime(["settings"], () => {
+    loadSettings()
+      .then((s) => setWarn(s.warning_days_before_due))
+      .catch(() => {});
+  }, "socket-member-rules");
   if (error) return <ErrorBox text={error} onRetry={load} />;
   return (
     <>

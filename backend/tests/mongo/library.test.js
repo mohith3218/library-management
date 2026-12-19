@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,8 +8,6 @@ import { promisify } from "node:util";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mongoConfig, openMongo, prepareMongo } from "../../src/config/mongo.js";
-import { createApp } from "../../src/app.js";
-import { readConfig } from "../../src/config/env.js";
 import {
   applyPostgresSnapshot,
   planPostgresSnapshot,
@@ -104,15 +101,6 @@ function addBook(title, totalCopies = 1) {
     totalCopies,
   });
 }
-async function listen(server) {
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Expected a TCP listener.");
-  return `http://127.0.0.1:${address.port}`;
-}
 describe("MongoDB repositories and migration", () => {
   it("connects to an isolated replica set and builds schema constraints and unique indexes", async () => {
     expect((await mongo.db.db.admin().command({ hello: 1 })).setName).toBeTruthy();
@@ -200,52 +188,6 @@ describe("MongoDB repositories and migration", () => {
     await expect(
       catalogue.provisionProfile({ ...fresh, email: "other@example.test" }),
     ).rejects.toMatchObject({ code: "IDENTITY_MISMATCH" });
-  });
-  it("uses the MongoDB account adapter with the existing Express authorization and Supabase token lookup", async () => {
-    await seed();
-    const accounts = mongoAccountRepository(mongo.models);
-    await accounts.enrollRecovery(student, {
-      question: "Fixture question?",
-      answer: "Test",
-      pin: "0123",
-    });
-    const identity = createServer((req, res) => {
-      res.setHeader("Content-Type", "application/json");
-      if (req.url !== "/auth/v1/user" || req.headers.authorization !== "Bearer staging-fixture") {
-        res.writeHead(401).end('{"msg":"Unknown fixture"}');
-        return;
-      }
-      res.end(JSON.stringify({ id: student, email: "student@example.test" }));
-    });
-    const supabaseUrl = await listen(identity);
-    const app = createServer(
-      createApp(
-        readConfig({
-          SUPABASE_URL: supabaseUrl,
-          LIBFLOW_SERVICE_ROLE_KEY: "staging-fixture",
-        }),
-        accounts,
-      ),
-    );
-    const url = await listen(app);
-    try {
-      const question = await fetch(`${url}/api/v1/auth/recovery/question`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: "TEST-A" }),
-      });
-      expect(await question.json()).toEqual({ question: "Fixture question?" });
-      const restricted = await fetch(`${url}/api/v1/members`, {
-        method: "POST",
-        headers: { Authorization: "Bearer staging-fixture" },
-      });
-      expect(restricted.status).toBe(403);
-      expect(await restricted.json()).toMatchObject({ code: "STAFF_REQUIRED" });
-    } finally {
-      await Promise.all(
-        [identity, app].map((server) => new Promise((resolve) => server.close(() => resolve()))),
-      );
-    }
   });
   it("runs catalogue, academic lookup, settings, announcement and private notification operations", async () => {
     await seed();

@@ -1,23 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
 import { BookCover, BookCoverEditor } from "@/components/book-cover";
 import { isStaffRole, useAuth } from "@/lib/auth-context";
-import {
-  Confirm,
-  Empty,
-  ErrorBox,
-  Modal,
-  PageHeader,
-  SkeletonList,
-  Spinner,
-  errText,
-  useDebounced,
-  useRealtime,
-} from "@/lib/ui";
+import { Confirm, Empty, ErrorBox, Modal, PageHeader, SkeletonList, Spinner } from "@/lib/ui";
+import { errText, useDebounced, useRealtime } from "@/lib/ui-helpers";
 const PAGE = 20;
 export default function Books() {
   const { role } = useAuth();
@@ -32,34 +20,14 @@ export default function Books() {
   const [del, setDel] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    if (jwtMode) {
-      const { data, error } = await apiResult(libraryApi.books(dq.trim(), page, PAGE));
-      if (!data) {
-        setErr(error?.message ?? "Unable to load books.");
-        return;
-      }
-      setErr("");
-      setRows(data.results);
-      setTotal(data.total);
-      return;
-    }
-    let query = getSupabase()
-      .from("books")
-      .select("*", { count: "exact" })
-      .order("title")
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (dq.trim()) {
-      const s = dq.trim().replace(/[,()]/g, " ");
-      query = query.or(`title.ilike.%${s}%,author.ilike.%${s}%,category.ilike.%${s}%`);
-    }
-    const { data, error, count } = await query;
-    if (error) {
-      setErr(error.message);
+    const { data, error } = await apiResult(libraryApi.books(dq.trim(), page, PAGE));
+    if (!data) {
+      setErr(error?.message ?? "Unable to load books.");
       return;
     }
     setErr("");
-    setRows(data ?? []);
-    setTotal(count ?? 0);
+    setRows(data.results);
+    setTotal(data.total);
   }, [dq, page]);
   useEffect(() => {
     void load();
@@ -78,35 +46,14 @@ export default function Books() {
     if (!Number.isInteger(copies) || copies < 1) return toast.error("Copies must be at least 1");
     setBusy(true);
     try {
-      if (jwtMode) {
-        const { error } = await apiResult(
-          libraryApi.saveBook(
-            { title, author, category: edit.category || null, totalCopies: copies },
-            edit.id,
-          ),
-        );
-        if (error) throw error;
-        toast.success(edit.id ? "Book updated" : "Book added");
-      } else if (edit.id) {
-        const { error } = await getSupabase()
-          .from("books")
-          .update({ title, author, category: edit.category || null, total_copies: copies })
-          .eq("id", edit.id);
-        if (error) throw error;
-        toast.success("Book updated");
-      } else {
-        const { error } = await getSupabase()
-          .from("books")
-          .insert({
-            title,
-            author,
-            category: edit.category || null,
-            total_copies: copies,
-            available_copies: copies,
-          });
-        if (error) throw error;
-        toast.success("Book added");
-      }
+      const { error } = await apiResult(
+        libraryApi.saveBook(
+          { title, author, category: edit.category || null, totalCopies: copies },
+          edit.id,
+        ),
+      );
+      if (error) throw error;
+      toast.success(edit.id ? "Book updated" : "Book added");
       setEdit(null);
       void load();
     } catch (e) {
@@ -117,9 +64,7 @@ export default function Books() {
   async function remove() {
     if (!del) return;
     setBusy(true);
-    const { error } = await (jwtMode
-      ? apiResult(libraryApi.archiveBook(del.id))
-      : getSupabase().from("books").delete().eq("id", del.id));
+    const { error } = await apiResult(libraryApi.archiveBook(del.id));
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Book deleted");
@@ -156,9 +101,7 @@ export default function Books() {
           {rows.map((b) => (
             <div key={b.id} className="card-surface flex items-center justify-between gap-3 p-4">
               <div className="flex min-w-0 items-center gap-3">
-                {jwtMode && (
-                  <BookCover book={b} className="h-14 w-10 shrink-0 rounded object-cover" />
-                )}
+                <BookCover book={b} className="h-14 w-10 shrink-0 rounded object-cover" />
                 <div className="min-w-0">
                   <p className="truncate font-medium">{b.title}</p>
                   <p className="truncate text-xs text-muted-foreground">
@@ -259,7 +202,7 @@ export default function Books() {
             {busy && <Spinner />} Save
           </button>
         </form>
-        {jwtMode && edit?.id && (
+        {edit?.id && (
           <BookCoverEditor
             key={edit.id}
             book={edit}

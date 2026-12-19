@@ -1,28 +1,22 @@
-# LibFlow 360 — build roadmap
+# LibFlow 360 roadmap
 
-- [x] Connect external Supabase (anon key + service role secret)
-- [x] Supabase clients (browser + server admin) and DB types
-- [x] Design system: dark red/black luxury theme, Outfit/Inter fonts
-- [x] Auth: login, register (+set_recovery), forgot password (recover via server fn), force change password
-- [x] App shell: sidebar (desktop) + bottom tabs (mobile), role-based menus, live dot, toasts
-- [x] Dashboard (staff stats + member view)
-- [x] Books (search, paging, add/edit/delete)
-- [x] Members (search/filter, add via server fn, suspend/activate/delete)
-- [x] Approvals (chief librarian) + force reset password
-- [x] Issue / Return / Renew (RPCs)
-- [x] Fines (collect, totals, my fines)
-- [x] My Books, Notifications (realtime bell), Announcements
-- [x] Reports (audit log, overdue, JSON backup)
-- [x] Settings (profile, password, rules editor, delete account)
-- [x] About page
-- [x] Realtime subscriptions (books, transactions, fines, announcements, notifications)
-- [x] PWA: manifest, icons, service worker, favicon
-- [x] Head metadata per route; verify build + key flows
+## Completed migration work
 
-## Remaining (needs the user)
-- Signed-in walkthrough: test every screen with a real account (needs a member/staff login from the user)
-- Publish when the user is ready
+- [x] Preserve the LibFlow 360 interface, four roles and 18 page URLs.
+- [x] Separate the React frontend and Express backend.
+- [x] Introduce MongoDB repositories and library circulation services.
+- [x] Integrate Socket.IO, scheduled reminders, mail delivery and book covers.
+- [x] Prepare an npm workspace and a same-origin production build.
 
-- [x] Fix staff "Add member" on live site
-- [x] Chief Librarian password
-- [x] Final project explanation PDF
+## Phase 9 verification still open
+
+- [ ] Verify a clean npm installation and the complete current regression suite.
+- [ ] Complete the remaining standalone feature and browser verification.
+- [ ] Complete the requested security work and verification.
+- [ ] Verify the hosting configuration and external integrations in an approved staging environment.
+
+See docs/PHASE_9_PROGRESS.md for evidence and blockers. See docs/PHASE_9.md for the deployment preparation and resume instructions.
+
+## Later work
+
+Phase 10 is pending approval. Production deployment and data changes require separate approval.

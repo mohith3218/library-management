@@ -11,18 +11,23 @@
     "node": "^22.18.0 || >=24.0.0"
   },
   "scripts": {
-    "dev": "concurrently --kill-others --names api,web \"node --run dev:api\" \"node --run dev:web\"",
-    "dev:web": "cd frontend && node --run dev",
-    "dev:api": "cd backend && node --run dev",
-    "build": "cd frontend && node --run build",
-    "build:dev": "cd frontend && node --run build:dev",
-    "preview": "concurrently --kill-others --names api,web \"node --run start:api\" \"node --run preview:web\"",
-    "preview:web": "cd frontend && node --run preview",
-    "start:api": "cd backend && node --run start",
+    "dev": "concurrently --kill-others --names api,web \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:web": "npm --workspace @libflow/frontend run dev --",
+    "dev:api": "npm --workspace @libflow/backend run dev --",
+    "build": "npm --workspace @libflow/frontend run build --",
+    "build:dev": "npm --workspace @libflow/frontend run build:dev --",
+    "preview": "npm run build && npm run start",
+    "preview:web": "npm --workspace @libflow/frontend run preview --",
+    "start": "npm --workspace @libflow/backend run start --",
+    "start:api": "npm --workspace @libflow/backend run start --",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "vitest run --config frontend/vitest.config.js",
-    "test:watch": "vitest --config frontend/vitest.config.js"
+    "test": "npm run test:frontend && npm run test:backend && npm run test:mongo",
+    "test:all": "npm test",
+    "test:frontend": "npm --workspace @libflow/frontend run test --",
+    "test:backend": "npm --workspace @libflow/backend run test --",
+    "test:mongo": "npm --workspace @libflow/backend run test:mongo --",
+    "test:watch": "npm --workspace @libflow/frontend run test:watch --"
   },
   "overrides": {
     "rolldown": "1.2.1"

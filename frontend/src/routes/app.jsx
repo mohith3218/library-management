@@ -20,12 +20,12 @@ import {
   LogOut,
   X,
 } from "lucide-react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtAuth, jwtMode, unauthorized } from "@/integrations/jwt-auth";
+import { jwtAuth, unauthorized } from "@/integrations/jwt-auth";
 import { apiMessage, libraryApi } from "@/integrations/library-api";
 import { startLibrarySocket } from "@/integrations/library-socket";
 import { AuthContext, isStaffRole } from "@/lib/auth-context";
-import { Empty, Logo, Spinner, useRealtime } from "@/lib/ui";
+import { Empty, Logo, Spinner } from "@/lib/ui";
+import { useRealtime } from "@/lib/ui-helpers";
 import { APP_NAME, brandSubtitle } from "@/lib/branding";
 const NAV = [
   { to: "/app", label: "Dashboard", icon: LayoutDashboard, roles: "all" },
@@ -68,14 +68,12 @@ export default function Shell() {
   const [profileError, setProfileError] = useState("");
   const profileId = profile?.id;
   useEffect(() => {
-    if (jwtMode && profileId === userId) {
+    if (profileId === userId)
       return startLibrarySocket(() => void navigate("/login", { replace: true }));
-    }
   }, [profileId, userId, navigate]);
   const signOut = useCallback(async () => {
     try {
-      if (jwtMode) await jwtAuth.logout();
-      else await getSupabase().auth.signOut();
+      await jwtAuth.logout();
     } catch (error) {
       toast.error(apiMessage(error));
       return;
@@ -83,56 +81,29 @@ export default function Shell() {
     void navigate("/login", { replace: true });
   }, [navigate]);
   const refresh = useCallback(async () => {
-    if (jwtMode) {
-      try {
-        const data = await libraryApi.profile();
-        setProfile(data);
-        setRole(data.role);
-        setProfileError("");
-      } catch (error) {
-        if (unauthorized(error)) void navigate("/login", { replace: true });
-        else setProfileError(apiMessage(error));
-      }
-      return;
+    try {
+      const data = await libraryApi.profile();
+      setProfile(data);
+      setRole(data.role);
+      setProfileError("");
+    } catch (error) {
+      if (unauthorized(error)) void navigate("/login", { replace: true });
+      else setProfileError(apiMessage(error));
     }
-    const [{ data: p }, { data: r }] = await Promise.all([
-      getSupabase().from("profiles").select("*").eq("id", userId).maybeSingle(),
-      getSupabase().from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
-    ]);
-    if (!p || p.status !== "active") {
-      toast.error(
-        p?.status === "suspended"
-          ? "Your account has been suspended."
-          : "Your account is not active yet.",
-      );
-      await signOut();
-      return;
-    }
-    setProfile(p);
-    setRole(r?.role ?? "student");
-  }, [userId, signOut, navigate]);
+  }, [navigate]);
   const loadUnread = useCallback(async () => {
-    if (jwtMode) {
-      try {
-        setUnread((await libraryApi.unread()).count);
-      } catch {
-        /* Keep the last successful count. */
-      }
-      return;
+    try {
+      setUnread((await libraryApi.unread()).count);
+    } catch {
+      /* Keep the last successful count. */
     }
-    const { count } = await getSupabase()
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .eq("read", false)
-      .or(`user_id.eq.${userId},user_id.is.null`);
-    setUnread(count ?? 0);
-  }, [userId]);
+  }, []);
   useEffect(() => {
     void refresh();
     void loadUnread();
   }, [refresh, loadUnread]);
   const live = useRealtime(["notifications"], () => void loadUnread(), "shell");
-  useRealtime(["profile"], () => void refresh(), "socket-profile", false);
+  useRealtime(["profile"], () => void refresh(), "socket-profile");
   if (!profile || !role) {
     if (profileError)
       return (
@@ -208,7 +179,7 @@ export default function Shell() {
                 <span
                   className={`h-2 w-2 rounded-full ${live ? "bg-success" : "bg-muted-foreground"}`}
                 />{" "}
-                {live ? "Live" : jwtMode ? "Refreshes periodically" : "Offline"}
+                {live ? "Live" : "Refreshes periodically"}
               </span>
               <Link
                 to="/app/notifications"
@@ -300,27 +271,25 @@ export default function Shell() {
   );
 }
 function ForceChange({ onDone }) {
+  const [current, setCurrent] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    if (pw.length < 6) return toast.error("Password must be at least 6 characters");
+    if (pw.length < 15 || new TextEncoder().encode(pw).length > 72)
+      return toast.error("Password must be at least 15 characters and no more than 72 UTF-8 bytes");
     if (pw !== pw2) return toast.error("Passwords do not match");
     setBusy(true);
-    const { data } = await getSupabase().auth.getUser();
-    const { error } = await getSupabase().auth.updateUser({ password: pw });
-    if (error) {
+    try {
+      await jwtAuth.changePassword(current, pw);
+      toast.success("Password updated. Sign in again to continue.");
       setBusy(false);
-      return toast.error(error.message);
+      await onDone();
+    } catch (error) {
+      setBusy(false);
+      toast.error(apiMessage(error));
     }
-    await getSupabase()
-      .from("profiles")
-      .update({ must_change_password: false })
-      .eq("id", data.user.id);
-    toast.success("Password updated");
-    setBusy(false);
-    await onDone();
   }
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
@@ -328,12 +297,19 @@ function ForceChange({ onDone }) {
         <Logo />
         <h1 className="text-xl font-bold">Set a new password</h1>
         <p className="text-sm text-muted-foreground">
-          Your password was reset by the library. Choose a new one to continue.
+          Your password was reset by the library. Enter your temporary password and choose a new one.
         </p>
         <input
           type="password"
           className="input-field"
-          placeholder="New password"
+          placeholder="Temporary password"
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+        />
+        <input
+          type="password"
+          className="input-field"
+          placeholder="New password (min 15 characters)"
           value={pw}
           onChange={(e) => setPw(e.target.value)}
         />

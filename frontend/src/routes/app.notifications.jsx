@@ -1,39 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
-import { useAuth } from "@/lib/auth-context";
-import { Empty, ErrorBox, PageHeader, SkeletonList, fmtDate, useRealtime } from "@/lib/ui";
+import { Empty, ErrorBox, PageHeader, SkeletonList } from "@/lib/ui";
+import { fmtDate, useRealtime } from "@/lib/ui-helpers";
 export default function Notifications() {
-  const { userId } = useAuth();
   const [rows, setRows] = useState(null);
   const [loadError, setLoadError] = useState("");
   const load = useCallback(async () => {
-    const { data, error } = await (jwtMode
-      ? apiResult(libraryApi.notifications())
-      : getSupabase()
-          .from("notifications")
-          .select("*")
-          .or(`user_id.eq.${userId},user_id.is.null`)
-          .order("created_at", { ascending: false })
-          .limit(100));
+    const { data, error } = await apiResult(libraryApi.notifications());
     if (error) {
       setLoadError(error.message);
       return;
     }
     setLoadError("");
     setRows(data ?? []);
-  }, [userId]);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
   useRealtime(["notifications"], () => void load(), "notifs");
   async function markRead(ids) {
     if (!ids.length) return;
-    const { error } = await (jwtMode
-      ? apiResult(libraryApi.markRead(ids))
-      : getSupabase().from("notifications").update({ read: true }).in("id", ids));
+    const { error } = await apiResult(libraryApi.markRead(ids));
     if (error) return toast.error(error.message);
     void load();
   }

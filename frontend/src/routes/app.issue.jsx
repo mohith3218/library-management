@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
-import { PageHeader, Spinner, fmtDate, loadSettings, today, useDebounced } from "@/lib/ui";
+import { PageHeader, Spinner } from "@/lib/ui";
+import { fmtDate, loadSettings, today, useDebounced } from "@/lib/ui-helpers";
 export default function Issue() {
   const [mq, setMq] = useState("");
   const dmq = useDebounced(mq);
@@ -27,77 +26,52 @@ export default function Issue() {
       setMembers([]);
       return;
     }
-    if (jwtMode) {
-      let active = true;
-      void apiResult(libraryApi.members(dmq.trim(), "active")).then(({ data, error }) => {
-        if (!active) return;
-        if (error) toast.error(error.message);
-        setMembers(
-          (data ?? []).filter((p) => p.role === "student" || p.role === "teacher").slice(0, 8),
-        );
-      });
-      return () => {
-        active = false;
-      };
-    }
-    const s = dmq.trim().replace(/[,()]/g, " ");
-    void (async () => {
-      const { data } = await getSupabase()
-        .from("profiles")
-        .select("*")
-        .eq("status", "active")
-        .or(`name.ilike.%${s}%,roll_number.ilike.%${s}%,email.ilike.%${s}%`)
-        .limit(8);
-      const ids = (data ?? []).map((p) => p.id);
-      const { data: roles } = ids.length
-        ? await getSupabase().from("user_roles").select("user_id,role").in("user_id", ids)
-        : { data: [] };
-      const rm = new Map((roles ?? []).map((r) => [r.user_id, r.role]));
-      setMembers((data ?? []).map((p) => ({ ...p, role: rm.get(p.id) ?? null })));
-    })();
+    let active = true;
+    void apiResult(libraryApi.members(dmq.trim(), "active")).then(({ data, error }) => {
+      if (!active) return;
+      if (error) toast.error(error.message);
+      setMembers(
+        (data ?? []).filter((p) => p.role === "student" || p.role === "teacher").slice(0, 8),
+      );
+    });
+    return () => {
+      active = false;
+    };
   }, [dmq]);
   useEffect(() => {
     if (!dbq.trim()) {
       setBooks([]);
       return;
     }
-    if (jwtMode) {
-      let active = true;
-      void apiResult(libraryApi.books(dbq.trim(), 0, 8)).then(({ data, error }) => {
-        if (!active) return;
-        if (error) toast.error(error.message);
-        setBooks(data?.results ?? []);
-      });
-      return () => {
-        active = false;
-      };
-    }
-    const s = dbq.trim().replace(/[,()]/g, " ");
-    void getSupabase()
-      .from("books")
-      .select("*")
-      .or(`title.ilike.%${s}%,author.ilike.%${s}%`)
-      .limit(8)
-      .then(({ data }) => setBooks(data ?? []));
+    let active = true;
+    void apiResult(libraryApi.books(dbq.trim(), 0, 8)).then(({ data, error }) => {
+      if (!active) return;
+      if (error) toast.error(error.message);
+      setBooks(data?.results ?? []);
+    });
+    return () => {
+      active = false;
+    };
   }, [dbq]);
   const due = useMemo(() => {
-    if (!settings || !member) return null;
+    if (!settings || !member || !date) return null;
     const days =
       member.role === "teacher" ? settings.teacher_borrow_days : settings.student_borrow_days;
-    const d = new Date(date);
-    d.setDate(d.getDate() + days);
+    const d = new Date(date + "T00:00:00Z");
+    if (!Number.isFinite(d.getTime())) return null;
+    d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
   }, [settings, member, date]);
   async function submit() {
-    if (!member || !book) return toast.error("Choose a member and a book");
+    if (!member || !book || !date) return toast.error("Choose a member, book and issue date");
     setBusy(true);
     const selection = `${book.id}/${member.id}/${date}`;
-    if (jwtMode && issueAttempt.current?.selection !== selection) {
+    if (issueAttempt.current?.selection !== selection) {
       issueAttempt.current = { selection, id: crypto.randomUUID() };
     }
-    const { error } = await (jwtMode
-      ? apiResult(libraryApi.issue(book.id, member.id, date, issueAttempt.current.id))
-      : getSupabase().rpc("issue_book", { p_book: book.id, p_member: member.id, p_issue: date }));
+    const { error } = await apiResult(
+      libraryApi.issue(book.id, member.id, date, issueAttempt.current.id),
+    );
     setBusy(false);
     if (error) return toast.error(error.message);
     issueAttempt.current = null;

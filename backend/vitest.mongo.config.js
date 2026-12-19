@@ -5,7 +5,13 @@ export default defineConfig({
   test: {
     include: ["tests/mongo/*.test.js"],
     environment: "node",
-    testTimeout: 20000,
-    hookTimeout: 60000,
+    maxWorkers: 1,
+    testTimeout: 120000,
+    hookTimeout: 180000,
+    env: {
+      MONGOMS_DOWNLOAD_DIR:
+        process.env.MONGOMS_DOWNLOAD_DIR ??
+        fileURLToPath(new URL("../.mongodb-binaries", import.meta.url)),
+    },
   },
 });

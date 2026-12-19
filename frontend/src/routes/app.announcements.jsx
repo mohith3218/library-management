@@ -1,22 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
 import { isStaffRole, useAuth } from "@/lib/auth-context";
-import {
-  Empty,
-  ErrorBox,
-  Modal,
-  PageHeader,
-  SkeletonList,
-  Spinner,
-  fmtDate,
-  useRealtime,
-} from "@/lib/ui";
+import { Empty, ErrorBox, Modal, PageHeader, SkeletonList, Spinner } from "@/lib/ui";
+import { fmtDate, useRealtime } from "@/lib/ui-helpers";
 export default function Announcements() {
-  const { role, userId } = useAuth();
+  const { role } = useAuth();
   const staff = isStaffRole(role);
   const [rows, setRows] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -24,13 +14,7 @@ export default function Announcements() {
   const [f, setF] = useState({ title: "", body: "", priority: "NORMAL" });
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    const { data, error } = await (jwtMode
-      ? apiResult(libraryApi.announcements())
-      : getSupabase()
-          .from("announcements")
-          .select("*")
-          .order("posted_at", { ascending: false })
-          .limit(100));
+    const { data, error } = await apiResult(libraryApi.announcements());
     if (error) {
       setLoadError(error.message);
       return;
@@ -46,22 +30,13 @@ export default function Announcements() {
     e.preventDefault();
     if (!f.title.trim() || !f.body.trim()) return toast.error("Title and message are required");
     setBusy(true);
-    const { error } = await (jwtMode
-      ? apiResult(
-          libraryApi.postAnnouncement({
-            title: f.title.trim(),
-            body: f.body.trim(),
-            priority: f.priority,
-          }),
-        )
-      : getSupabase()
-          .from("announcements")
-          .insert({
-            title: f.title.trim(),
-            body: f.body.trim(),
-            priority: f.priority,
-            posted_by: userId,
-          }));
+    const { error } = await apiResult(
+      libraryApi.postAnnouncement({
+        title: f.title.trim(),
+        body: f.body.trim(),
+        priority: f.priority,
+      }),
+    );
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Announcement posted");
@@ -70,9 +45,7 @@ export default function Announcements() {
     void load();
   }
   async function del(id) {
-    const { error } = await (jwtMode
-      ? apiResult(libraryApi.removeAnnouncement(id))
-      : getSupabase().from("announcements").delete().eq("id", id));
+    const { error } = await apiResult(libraryApi.removeAnnouncement(id));
     if (error) return toast.error(error.message);
     toast.success("Deleted");
     void load();

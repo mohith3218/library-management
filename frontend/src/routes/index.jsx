@@ -1,30 +1,22 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtAuth, jwtMode } from "@/integrations/jwt-auth";
+import { jwtAuth } from "@/integrations/jwt-auth";
 import { Logo } from "@/lib/ui";
 import { APP_NAME, brandSubtitle } from "@/lib/branding";
 import { BookOpen, Bell, Smartphone } from "lucide-react";
 export default function Landing() {
   const navigate = useNavigate();
   useEffect(() => {
-    if (jwtMode) {
-      let active = true;
-      void jwtAuth
-        .me()
-        .then(() => {
-          if (active) void navigate("/app", { replace: true });
-        })
-        .catch(() => undefined);
-      return () => {
-        active = false;
-      };
-    }
-    void getSupabase()
-      .auth.getSession()
-      .then(({ data }) => {
-        if (data.session) void navigate("/app", { replace: true });
-      });
+    let active = true;
+    void jwtAuth
+      .me()
+      .then(() => {
+        if (active) void navigate("/app", { replace: true });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, [navigate]);
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-5 py-10">

@@ -4,7 +4,7 @@ import { nextNumber, requireStaff, searchPattern, writeAudit } from "./mongo-ope
 const notFound = () => new ApiError(404, "BOOK_NOT_FOUND", "Book not found.");
 export function mongoCatalogueRepository({ db, models }) {
   return {
-    // The caller supplies a verified Supabase identity, never a browser-supplied user ID.
+    // The caller supplies a verified JWT subject, never a browser-supplied user ID.
     async provisionProfile({ userId, programRole, ...profile }) {
       if (
         programRole !== "student" &&

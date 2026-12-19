@@ -1,60 +1,69 @@
 # LibFlow 360
 
-LibFlow 360 is a digital library management system. The frontend uses React, JSX, Vite, React Router, and Tailwind CSS. The backend uses JavaScript, Node.js, Express, MongoDB, Mongoose, JWT, and bcrypt. Axios connects the two workspaces. Supabase remains available as a rollback mode.
+LibFlow 360 is a digital library management system built with React, Vite, Express, MongoDB, Mongoose, JWT, bcrypt, Axios and Socket.IO. The active application uses MongoDB as its source of truth and does not load Supabase services at runtime. Its dark red and black theme, 18 routes, PWA support and four library roles are preserved.
 
-## Install and configure on Windows
+## Requirements
 
-Use Node.js 22.18+ in the 22 series or Node.js 24+, and Bun for the pinned dependency install. Open PowerShell in the directory containing this README.
+- Node.js 22.18 or newer in the 22.x line, or Node.js 24 or newer
+- npm, included with Node.js
+- MongoDB Atlas or another MongoDB replica set. Circulation operations require transactions.
 
-```powershell
-bun install --frozen-lockfile
-if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
-if (!(Test-Path backend/.env.local)) { Copy-Item backend/.env.example backend/.env.local }
-```
+## Install and configure (Windows PowerShell)
 
-- For isolated MERN staging, set `VITE_AUTH_MODE=jwt` in `frontend/.env.local` and `LIBFLOW_AUTH_MODE=jwt` in `backend/.env.local`. Set `LIBFLOW_AUTH_ORIGIN=http://localhost:5173` and configure an isolated MongoDB replica set. The default preview mail mode saves local `.eml` files and book covers use MongoDB. [MERN staging guide](docs/LIBRARY_PHASE_5.md) · [Phase 8 configuration](docs/PHASE_8.md)
-- For Supabase rollback, set both mode switches to `supabase`. Set the authorized Supabase URL and service-role key in `backend/.env.local`. Set the matching public browser overrides in `frontend/.env.local` when using a different project than the frontend default. [Rollback API guide](backend/README.md)
+Run these commands from the directory containing this README:
 
-The backend loads `backend/.env` followed by `backend/.env.local`. Keep database credentials, JWT secrets, SMTP credentials, and service-role keys there or inject them into the backend process. If upgrading an existing checkout, move your local Vite settings from the root env file to `frontend/.env.local`.
+    npm ci
+    if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
+    if (!(Test-Path backend/.env.local)) { Copy-Item backend/.env.example backend/.env.local }
+
+Set the application values described in backend/.env.example in backend/.env.local. The database must be a replica set. Mail defaults to preview mode and writes .eml files locally. SMTP and Cloudinary are optional integrations.
 
 ## Run locally
 
-```powershell
-node --run dev
-```
+    npm run dev
 
-With npm available, `npm run dev` runs the same script after installation. To use separate terminals, run `node --run dev:web` and `node --run dev:api` from the project root. For Express without watch mode, run `node --run start:api`.
+This starts Vite at http://localhost:5173 and Express at http://127.0.0.1:8787. Vite proxies REST API and Socket.IO requests to Express. To use separate terminals, run npm run dev:web and npm run dev:api from the root.
 
-Open `http://localhost:5173`. Vite proxies `/api/v1` to Express on `127.0.0.1:8787`. For a different Express port, set `LIBFLOW_API_PROXY_TARGET` in `frontend/.env.local`. Open the exact browser origin configured for JWT mode.
+Check process liveness and MongoDB readiness:
 
-In MERN mode the same proxy handles `/socket.io` WebSocket upgrades. Live updates use MongoDB change streams and JWT-authenticated connections. [Phase 7 event and proxy documentation](docs/PHASE_7.md)
+    Invoke-RestMethod http://127.0.0.1:8787/api/v1/health/live
+    Invoke-RestMethod http://127.0.0.1:8787/api/v1/health/ready
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:8787/api/v1/health
-node --run lint
-node --run test
-node --run build
-Push-Location backend
-node --run test:mongo
-Pop-Location
-```
+## Build and run the production server
 
-`node --run build` emits the frontend to `frontend/dist/`. Use `node --run preview` to run the build with Express. For local JWT preview, match `LIBFLOW_AUTH_ORIGIN` to the preview URL, usually `http://localhost:4173`. [MongoDB testing and migration guide](docs/DATABASE.md)
+Express serves the built React application, API and Socket.IO from one origin.
+
+    npm run build
+    $env:LIBFLOW_API_HOST = "0.0.0.0"
+    npm run start
+
+Set the application environment values on the hosting provider. See docs/PHASE_9.md for deployment and operations. A separate Vercel frontend and Render API need a same-origin reverse proxy that forwards /api/v1 and Socket.IO upgrades. That deployment arrangement has not been verified.
+
+## Test, lint and build
+
+    npm test
+    npm run test:frontend
+    npm run test:backend
+    npm run test:mongo
+    npm run lint
+    npm run build
+
+npm test runs the frontend, backend and isolated MongoDB integration suites. Mongo tests use an ephemeral local replica set and require the MongoDB test binary to be available or downloadable. They never use the configured application database. Do not use production credentials for tests.
 
 ## Project structure
 
-| Location | Purpose |
-| --- | --- |
-| `frontend/src/`, `frontend/public/` | React entry point, pages, components, hooks, styling, and PWA assets |
-| `frontend/vite.config.js`, `frontend/vitest.config.js` | Frontend build and repository regression test configuration |
-| `backend/src/server.js`, `backend/src/` | Native Node.js entry point, Express routes, services, authentication, and Mongoose repositories |
-| `backend/scripts/`, `backend/tests/` | Database tools and integration tests |
-| `shared/account-api.js` | Shared public API prefix |
-| `docs/` | Migration reports, setup guides, and Phase 6 file inventory |
+| Location         | Purpose                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| frontend/        | React pages, components, styling, PWA assets, Axios and Socket.IO clients                  |
+| backend/src/     | Express server, JWT auth, authorization, routes, services, repositories, Mongoose and jobs |
+| backend/scripts/ | MongoDB checks, explicitly authorized snapshot migration and account setup tools           |
+| backend/tests/   | API, authentication and isolated MongoDB integration tests                                 |
+| shared/          | Small shared API constants                                                                 |
+| docs/            | Migration records, database guide and Phase 9 deployment notes                             |
 
-## Branding
+## Data and migration
 
-The default identity is LibFlow 360. The existing optional institution settings use `VITE_INSTITUTION_NAME` and `VITE_INSTITUTION_LOGO_URL` in `frontend/.env.local`. Local images can be placed in `frontend/public/` and referenced by a root-relative URL.
+Existing MongoDB records remain in place. The PostgreSQL snapshot importer is an explicit migration tool and only writes when passed --apply with a separately configured, authorized migration destination. No production database cutover or live student/teacher record migration was performed as part of Phase 9. See docs/DATABASE.md.
 
 ## Credits
 

@@ -3,7 +3,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/app.js";
+import { createApiApp } from "../../src/app-base.js";
 import { jwtModels } from "../../src/auth/jwt-models.js";
 import { jwtService } from "../../src/auth/jwt-service.js";
 import { readConfig } from "../../src/config/env.js";
@@ -69,7 +69,7 @@ beforeAll(async () => {
   });
 });
 beforeEach(async () => {
-  const app = createApp(
+  const app = createApiApp(
     readConfig({ LIBFLOW_APP_ORIGIN: origin }),
     undefined,
     jwtRoutes(database, service, config),

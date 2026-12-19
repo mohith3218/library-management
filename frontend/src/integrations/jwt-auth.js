@@ -1,5 +1,4 @@
 import { API_PREFIX } from "../../../shared/account-api.js";
-export const jwtMode = import.meta.env["VITE_AUTH_MODE"] === "jwt";
 let client;
 function getClient() {
   client ??= import("axios").then(({ default: axios }) =>

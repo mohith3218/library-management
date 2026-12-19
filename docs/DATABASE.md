@@ -1,5 +1,7 @@
 # LibFlow 360 · MongoDB database and migration
 
+> Historical Phase 3 record. The transitional runtime described below has been superseded by the Phase 9 configuration. See [Phase 9](PHASE_9.md) for current setup and verification status.
+
 Phase 3 supplies the MongoDB data layer alongside the existing Supabase application. Express still defaults to the Supabase repository, and the React screens still use their existing data calls. The Mongoose repositories can run in an isolated database and the Express app accepts an injected account repository for verification. Production switching requires a verified data export, a reconciled staging run, and approval.
 
 ## Database relationships

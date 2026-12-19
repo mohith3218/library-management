@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: libflow-360
+    runtime: node
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/v1/health/ready
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.1"
+      - key: NODE_ENV
+        value: production
+      - key: LIBFLOW_API_HOST
+        value: 0.0.0.0

@@ -1,6 +1,5 @@
 import { createBrowserRouter, redirect } from "react-router-dom";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtAuth, jwtMode, unauthorized } from "./integrations/jwt-auth";
+import { jwtAuth, unauthorized } from "./integrations/jwt-auth";
 import { APP_TITLE } from "./lib/branding";
 import { LoadingPage, NotFound, Root, RouteError } from "./route-layout";
 import Shell from "./routes/app";
@@ -38,26 +37,19 @@ export const routes = [
         Component: Forgot,
         handle: page(
           "Forgot password — LibFlow 360",
-          jwtMode
-            ? "Recover your library account by email."
-            : "Recover your library account with your security question and PIN.",
+          "Recover your library account by email.",
         ),
       },
       {
         path: "app",
         Component: Shell,
         loader: async () => {
-          if (jwtMode) {
-            try {
-              return { userId: (await jwtAuth.me()).id };
-            } catch (error) {
-              if (unauthorized(error)) return redirect("/login");
-              throw error;
-            }
+          try {
+            return { userId: (await jwtAuth.me()).id };
+          } catch (error) {
+            if (unauthorized(error)) return redirect("/login");
+            throw error;
           }
-          const { data } = await getSupabase().auth.getUser();
-          if (!data.user) return redirect("/login");
-          return { userId: data.user.id };
         },
         children: [
           {

@@ -1,13 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { Loader2, X, Inbox } from "lucide-react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
-import { libraryApi } from "@/integrations/library-api";
-import { subscribeLibrary } from "@/integrations/library-socket";
-import { watchLegacyChanges } from "@/integrations/supabase/realtime";
-import { institutionLogo } from "@/lib/branding";
 export function Logo({ size = 40 }) {
-  const [failed, setFailed] = useState(false);
   return (
     <div
       className="flex shrink-0 items-center justify-center rounded-full bg-primary font-heading font-extrabold text-gold"
@@ -18,16 +10,7 @@ export function Logo({ size = 40 }) {
         boxShadow: "0 0 24px oklch(0.58 0.22 18 / 45%)",
       }}
     >
-      {institutionLogo && !failed ? (
-        <img
-          src={institutionLogo}
-          alt=""
-          className="h-full w-full rounded-full object-contain p-1"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        "LF"
-      )}
+      LF
     </div>
   );
 }
@@ -132,74 +115,3 @@ export function FieldError({ msg }) {
   if (!msg) return null;
   return <p className="mt-1 text-xs text-destructive">{msg}</p>;
 }
-export function useDebounced(value, ms = 300) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
-// Pages receive invalidations and reload their authorized data over REST.
-export function useRealtime(tables, onChange, key, useRollback = true) {
-  const ref = useRef(onChange);
-  ref.current = onChange;
-  const [live, setLive] = useState(false);
-  useEffect(() => {
-    if (jwtMode) {
-      let online = false;
-      let pending;
-      const unsubscribe = subscribeLibrary(
-        (topics) => {
-          if (topics && !topics.some((topic) => tables.includes(topic))) return;
-          window.clearTimeout(pending);
-          pending = window.setTimeout(() => ref.current(), 75);
-        },
-        (connected) => {
-          online = connected;
-          setLive(connected);
-        },
-      );
-      const refresh = () => {
-        if (document.visibilityState === "visible") ref.current();
-      };
-      const interval = window.setInterval(() => {
-        if (!online) refresh();
-      }, 30_000);
-      window.addEventListener("focus", refresh);
-      return () => {
-        unsubscribe();
-        window.clearTimeout(pending);
-        window.clearInterval(interval);
-        window.removeEventListener("focus", refresh);
-      };
-    }
-    if (!useRollback) return;
-    return watchLegacyChanges(tables, key, () => ref.current(), setLive);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return live;
-}
-export async function loadSettings() {
-  if (jwtMode) return libraryApi.settings();
-  const { data, error } = await getSupabase().from("settings").select("key,value");
-  if (error) throw error;
-  const m = {};
-  for (const r of data ?? []) m[r.key] = Number(r.value);
-  return m;
-}
-const circulationDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Kolkata",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-export const today = () =>
-  jwtMode ? circulationDate.format(new Date()) : new Date().toISOString().slice(0, 10);
-export const fmtDate = (d) =>
-  d
-    ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-    : "—";
-export const rupee = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
-export const errText = (e) =>
-  e && typeof e === "object" && "message" in e ? String(e.message) : "Something went wrong";

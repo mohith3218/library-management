@@ -33,7 +33,6 @@ vi.mock("@/integrations/library-api", () => ({
   apiResult: async (request) => ({ data: await request, error: null }),
 }));
 vi.mock("@/integrations/jwt-auth", () => ({
-  jwtMode: true,
   jwtAuth: auth,
   unauthorized: (error) => error === noSession,
 }));
@@ -53,7 +52,7 @@ beforeEach(() => {
   library.dashboard.mockResolvedValue({ stats: {}, recent: [], overdue: [] });
   window.history.replaceState(null, "", "/");
 });
-describe("JWT staging routes", () => {
+describe("MERN application routes", () => {
   it("redirects an unauthenticated library deep link to the existing login screen", async () => {
     auth.me.mockRejectedValue(noSession);
     const router = show("/app/books");
@@ -170,7 +169,7 @@ describe("JWT staging routes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(
       await screen.findByText(
-        "Check your inbox for a setup link if your registration was accepted.",
+        "Submitted, awaiting Chief Librarian approval. Check your inbox for a setup link.",
       ),
     ).toBeVisible();
     expect(auth.register).toHaveBeenCalledWith(

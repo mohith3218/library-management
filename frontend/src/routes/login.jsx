@@ -2,10 +2,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
-import { getSupabase } from "@/integrations/supabase/client";
 import { FieldError, Spinner } from "@/lib/ui";
 import { AuthCard } from "@/lib/auth-ui";
-import { jwtAuth, jwtMode, unauthorized } from "@/integrations/jwt-auth";
+import { jwtAuth, unauthorized } from "@/integrations/jwt-auth";
 export default function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -21,49 +20,18 @@ export default function Login() {
     setErrs(er);
     if (Object.keys(er).length) return;
     setBusy(true);
-    if (jwtMode) {
-      try {
-        await jwtAuth.login(email.trim(), password);
-        void navigate("/app", { replace: true });
-      } catch (error) {
-        toast.error(
-          unauthorized(error)
-            ? "Invalid email or password, or account unavailable."
-            : "Unable to sign in. Check your details or try again later.",
-        );
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    const { data, error } = await getSupabase().auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    if (error || !data.user) {
+    try {
+      await jwtAuth.login(email.trim(), password);
+      void navigate("/app", { replace: true });
+    } catch (error) {
+      toast.error(
+        unauthorized(error)
+          ? "Invalid email or password, or account unavailable."
+          : "Unable to sign in. Check your details or try again later.",
+      );
+    } finally {
       setBusy(false);
-      toast.error("Invalid email or password");
-      return;
     }
-    const { data: p } = await getSupabase()
-      .from("profiles")
-      .select("status")
-      .eq("id", data.user.id)
-      .maybeSingle();
-    if (p?.status === "pending") {
-      await getSupabase().auth.signOut();
-      setBusy(false);
-      toast.error("Your account is waiting for approval by the Chief Librarian");
-      return;
-    }
-    if (p?.status === "suspended") {
-      await getSupabase().auth.signOut();
-      setBusy(false);
-      toast.error("Your account has been suspended. Please contact the library desk.");
-      return;
-    }
-    setBusy(false);
-    void navigate("/app", { replace: true });
   }
   return (
     <AuthCard title="Sign in">

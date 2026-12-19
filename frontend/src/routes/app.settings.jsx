@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtAuth, jwtMode } from "@/integrations/jwt-auth";
+import { jwtAuth } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
 import { AcademicCategories } from "./academic-categories";
 import { isStaffRole, useAuth } from "@/lib/auth-context";
-import { accountApi } from "@/integrations/supabase/account-api";
 import { Confirm, PageHeader, Spinner } from "@/lib/ui";
 const RULES = [
   ["student_borrow_days", "Student borrow days"],
@@ -34,7 +32,7 @@ export default function SettingsPage() {
   useEffect(() => {
     const fs = localStorage.getItem("lf-font") ?? "16";
     setFontSize(fs);
-    if (jwtMode && isStaffRole(role)) {
+    if (isStaffRole(role)) {
       void apiResult(libraryApi.settings()).then(({ data, error }) => {
         if (error) toast.error(error.message);
         if (data)
@@ -42,17 +40,7 @@ export default function SettingsPage() {
             Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
           );
       });
-      return;
     }
-    if (isStaffRole(role))
-      void getSupabase()
-        .from("settings")
-        .select("key,value")
-        .then(({ data }) => {
-          const m = {};
-          for (const r of data ?? []) m[r.key] = String(r.value);
-          setRules(m);
-        });
   }, [role]);
   useEffect(() => {
     document.documentElement.style.fontSize = `${fontSize}px`;
@@ -63,26 +51,15 @@ export default function SettingsPage() {
     if (p.name.trim().length < 2) return toast.error("Enter your name");
     if (p.phone && !/^\d{10}$/.test(p.phone)) return toast.error("Mobile must be 10 digits");
     setBusy("p");
-    const { error } = await (jwtMode
-      ? apiResult(
-          libraryApi.updateProfile({
-            name: p.name.trim(),
-            phone: p.phone || null,
-            avatar: p.avatar || null,
-            pictureVisibility: p.picture_visibility,
-            monthlyReadingGoal: p.monthly_reading_goal ? Number(p.monthly_reading_goal) : null,
-          }),
-        )
-      : getSupabase()
-          .from("profiles")
-          .update({
-            name: p.name.trim(),
-            phone: p.phone || null,
-            avatar: p.avatar || null,
-            picture_visibility: p.picture_visibility,
-            monthly_reading_goal: p.monthly_reading_goal ? Number(p.monthly_reading_goal) : null,
-          })
-          .eq("id", profile.id));
+    const { error } = await apiResult(
+      libraryApi.updateProfile({
+        name: p.name.trim(),
+        phone: p.phone || null,
+        avatar: p.avatar || null,
+        pictureVisibility: p.picture_visibility,
+        monthlyReadingGoal: p.monthly_reading_goal ? Number(p.monthly_reading_goal) : null,
+      }),
+    );
     setBusy("");
     if (error) return toast.error(error.message);
     toast.success("Profile saved");
@@ -90,84 +67,34 @@ export default function SettingsPage() {
   }
   async function changePw(e) {
     e.preventDefault();
-    if (pw.n.length < (jwtMode ? 15 : 6))
-      return toast.error(
-        jwtMode
-          ? "New password must be at least 15 characters"
-          : "New password must be at least 6 characters",
-      );
+    if (pw.n.length < 15 || new TextEncoder().encode(pw.n).length > 72)
+      return toast.error("New password must be at least 15 characters and no more than 72 UTF-8 bytes");
     if (pw.n !== pw.n2) return toast.error("Passwords do not match");
     setBusy("pw");
-    if (jwtMode) {
-      const { error } = await apiResult(jwtAuth.changePassword(pw.cur, pw.n));
-      setBusy("");
-      if (error) return toast.error(error.message);
-      toast.success("Password changed. Sign in again to continue.");
-      await signOut();
-      return;
-    }
-    const { error: e1 } = await getSupabase().auth.signInWithPassword({
-      email: profile.email,
-      password: pw.cur,
-    });
-    if (e1) {
-      setBusy("");
-      return toast.error("Current password is incorrect");
-    }
-    const { error } = await getSupabase().auth.updateUser({ password: pw.n });
+    const { error } = await apiResult(jwtAuth.changePassword(pw.cur, pw.n));
     setBusy("");
     if (error) return toast.error(error.message);
-    toast.success("Password changed");
-    setPw({ cur: "", n: "", n2: "" });
+    toast.success("Password changed. Sign in again to continue.");
+    await signOut();
   }
   async function saveRules(e) {
     e.preventDefault();
     setBusy("r");
-    if (jwtMode) {
-      const warning = rules.warning_days_before_due;
-      const { error } = await apiResult(
-        libraryApi.updateSettings(warning?.trim() ? Number(warning) : NaN),
-      );
-      setBusy("");
-      if (error) return toast.error(error.message);
-      toast.success("Rules saved");
-      return;
-    }
-    for (const [k] of RULES) {
-      const v = Number(rules[k]);
-      if (!Number.isFinite(v) || v < 0) {
-        setBusy("");
-        return toast.error(`Invalid value for ${k}`);
-      }
-      const { error } = await getSupabase()
-        .from("settings")
-        .update({ value: String(v) })
-        .eq("key", k);
-      if (error) {
-        setBusy("");
-        return toast.error(error.message);
-      }
-    }
+    const warning = rules.warning_days_before_due;
+    const { error } = await apiResult(
+      libraryApi.updateSettings(warning?.trim() ? Number(warning) : NaN),
+    );
     setBusy("");
+    if (error) return toast.error(error.message);
     toast.success("Rules saved");
   }
   async function deleteAccount() {
     setBusy("d");
     try {
-      if (jwtMode) {
-        const { error } = await apiResult(libraryApi.closeProfile(delPw));
-        if (error) toast.error(error.message);
-        else {
-          toast.success("Account closed");
-          await signOut();
-        }
-        setBusy("");
-        return;
-      }
-      const r = await accountApi.deleteAccount({ password: delPw });
-      if (!r.ok) toast.error(r.message);
+      const { error } = await apiResult(libraryApi.closeProfile(delPw));
+      if (error) toast.error(error.message);
       else {
-        toast.success("Account deleted");
+        toast.success("Account closed");
         await signOut();
       }
     } catch (e) {
@@ -290,7 +217,7 @@ export default function SettingsPage() {
                     min={0}
                     className="input-field"
                     value={rules[k] ?? ""}
-                    readOnly={jwtMode && k !== "warning_days_before_due"}
+                    readOnly={k !== "warning_days_before_due"}
                     onChange={(e) => setRules({ ...rules, [k]: e.target.value })}
                   />
                 </div>
@@ -301,14 +228,12 @@ export default function SettingsPage() {
             </button>
           </form>
         )}
-        {jwtMode && isStaffRole(role) && <AcademicCategories />}
+        {isStaffRole(role) && <AcademicCategories />}
         {role !== "librarian" && (
           <div className="card-surface space-y-3 border-primary/40 p-5">
             <h2 className="font-semibold text-primary">Delete my account</h2>
             <p className="text-sm text-muted-foreground">
-              {jwtMode
-                ? "Close your account and remove access. Library transaction records are kept."
-                : "This permanently removes your account. Enter your password to confirm."}
+              Close your account and remove access. Library transaction records are kept.
             </p>
             <input
               type="password"
@@ -330,7 +255,7 @@ export default function SettingsPage() {
         message="This cannot be undone."
         onConfirm={deleteAccount}
         busy={busy === "d"}
-        confirmText={jwtMode ? "Close account" : "Delete forever"}
+        confirmText="Close account"
       />
     </>
   );

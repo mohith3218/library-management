@@ -1,30 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
-import { useAuth } from "@/lib/auth-context";
-import { Empty, ErrorBox, PageHeader, SkeletonList, fmtDate, rupee, useRealtime } from "@/lib/ui";
+import { Empty, ErrorBox, PageHeader, SkeletonList } from "@/lib/ui";
+import { fmtDate, rupee, useRealtime } from "@/lib/ui-helpers";
 export default function MyFines() {
-  const { userId } = useAuth();
   const [rows, setRows] = useState(null);
   const [loadError, setLoadError] = useState("");
   const load = useCallback(async () => {
-    const { data, error } = await (jwtMode
-      ? apiResult(libraryApi.myFines())
-      : getSupabase()
-          .from("fines")
-          .select(
-            "id,amount,paid,payment_mode,paid_at,transactions!inner(member_id,due_date,books(title))",
-          )
-          .eq("transactions.member_id", userId)
-          .order("id", { ascending: false }));
+    const { data, error } = await apiResult(libraryApi.myFines());
     if (error) {
       setLoadError(error.message);
       return;
     }
     setLoadError("");
     setRows(data ?? []);
-  }, [userId]);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);

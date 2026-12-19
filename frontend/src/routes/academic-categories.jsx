@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiResult, libraryApi } from "@/integrations/library-api";
-import { Confirm, ErrorBox, SkeletonList, useRealtime } from "@/lib/ui";
+import { Confirm, ErrorBox, SkeletonList } from "@/lib/ui";
+import { useRealtime } from "@/lib/ui-helpers";
 export function AcademicCategories() {
   const [rows, setRows] = useState();
   const [edit, setEdit] = useState({ name: "" });
@@ -19,7 +20,7 @@ export function AcademicCategories() {
   useEffect(() => {
     void load();
   }, [load]);
-  useRealtime(["academics"], load, "socket-academics", false);
+  useRealtime(["academics"], load, "socket-academics");
   async function save(e) {
     e.preventDefault();
     if (!edit.name.trim()) return;

@@ -31,17 +31,10 @@ export function readConfig(env = process.env) {
       return [url.origin];
     }),
   );
-  const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL)?.trim();
-  if (url) httpUrl(url, "SUPABASE_URL");
   return {
-    host: env.LIBFLOW_API_HOST?.trim() || env.LEGACY_API_HOST?.trim() || "127.0.0.1",
+    host: env.LIBFLOW_API_HOST?.trim() || "127.0.0.1",
     port,
     allowedOrigins,
     trustedProxyHops,
-    supabase: {
-      url,
-      serviceRoleKey: env.LIBFLOW_SERVICE_ROLE_KEY?.trim(),
-      publishableKey: (env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY)?.trim(),
-    },
   };
 }

@@ -1,8 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "@/router";
 import { NotFound } from "@/route-layout";
+const auth = vi.hoisted(() => ({ me: vi.fn() }));
+vi.mock("@/integrations/jwt-auth", () => ({
+  jwtAuth: { me: auth.me },
+  unauthorized: (error) => error?.message === "No session",
+}));
 const pages = [
   "/",
   "/login",
@@ -24,6 +29,9 @@ const pages = [
   "/app/settings",
 ];
 describe("LibFlow 360 routing", () => {
+  beforeEach(() => {
+    auth.me.mockRejectedValue(new Error("No session"));
+  });
   it.each(pages)("resolves the page at %s", async (path) => {
     const route = matchRoutes(routes, path)?.at(-1)?.route;
     expect(route?.Component ?? route?.lazy).toBeTypeOf("function");

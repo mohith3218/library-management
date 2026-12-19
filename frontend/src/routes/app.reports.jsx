@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download } from "lucide-react";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
 import { useAuth } from "@/lib/auth-context";
-import { Empty, PageHeader, SkeletonList, Spinner, fmtDate, rupee, useRealtime } from "@/lib/ui";
+import { Empty, PageHeader, SkeletonList, Spinner } from "@/lib/ui";
+import { fmtDate, rupee, useRealtime } from "@/lib/ui-helpers";
 export default function Reports() {
   const { role } = useAuth();
   const [tab, setTab] = useState("log");
@@ -13,37 +12,21 @@ export default function Reports() {
   const [overdue, setOverdue] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    if (jwtMode) {
-      void apiResult(libraryApi.activity()).then(({ data, error }) => {
-        if (error) toast.error(error.message);
-        setLog(data ?? []);
-      });
-      void apiResult(libraryApi.activeLoans("", true)).then(({ data, error }) => {
-        if (error) toast.error(error.message);
-        setOverdue(data ?? []);
-      });
-      return;
-    }
-    void getSupabase()
-      .from("audit_log")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200)
-      .then(({ data }) => setLog(data ?? []));
-    void getSupabase()
-      .from("v_transactions")
-      .select("*")
-      .eq("status", "issued")
-      .eq("is_overdue", true)
-      .order("due_date")
-      .then(({ data }) => setOverdue(data ?? []));
+    void apiResult(libraryApi.activity()).then(({ data, error }) => {
+      if (error) toast.error(error.message);
+      setLog(data ?? []);
+    });
+    void apiResult(libraryApi.activeLoans("", true)).then(({ data, error }) => {
+      if (error) toast.error(error.message);
+      setOverdue(data ?? []);
+    });
   }, []);
   useEffect(load, [load]);
-  useRealtime(["audit", "transactions"], load, "socket-reports", false);
+  useRealtime(["audit", "transactions"], load, "socket-reports");
   async function backup() {
     setBusy(true);
     try {
-      const snapshot = jwtMode ? await libraryApi.backup() : await legacyBackup();
+      const snapshot = await libraryApi.backup();
       const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -56,31 +39,12 @@ export default function Reports() {
     }
     setBusy(false);
   }
-  async function legacyBackup() {
-    const [books, members, transactions, fines, settings, announcements] = await Promise.all([
-      getSupabase().from("books").select("*"),
-      getSupabase().from("profiles").select("name,email,phone,roll_number,department"),
-      getSupabase().from("transactions").select("*"),
-      getSupabase().from("fines").select("*"),
-      getSupabase().from("settings").select("*"),
-      getSupabase().from("announcements").select("*"),
-    ]);
-    return {
-      exported_at: new Date().toISOString(),
-      books: books.data,
-      members: members.data,
-      transactions: transactions.data,
-      fines: fines.data,
-      settings: settings.data,
-      announcements: announcements.data,
-    };
-  }
   return (
     <>
       <PageHeader
         title="Reports"
         right={
-          (!jwtMode || role === "librarian") && (
+          role === "librarian" && (
             <button className="btn-primary" onClick={backup} disabled={busy}>
               {busy ? <Spinner /> : <Download className="h-4 w-4" />} Full backup (JSON)
             </button>

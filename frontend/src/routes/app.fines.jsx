@@ -1,18 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getSupabase } from "@/integrations/supabase/client";
-import { jwtMode } from "@/integrations/jwt-auth";
 import { apiResult, libraryApi } from "@/integrations/library-api";
-import {
-  Empty,
-  ErrorBox,
-  Modal,
-  PageHeader,
-  SkeletonList,
-  fmtDate,
-  rupee,
-  useRealtime,
-} from "@/lib/ui";
+import { Empty, ErrorBox, Modal, PageHeader, SkeletonList } from "@/lib/ui";
+import { fmtDate, rupee, useRealtime } from "@/lib/ui-helpers";
 export default function Fines() {
   const [paid, setPaid] = useState("unpaid");
   const [cat, setCat] = useState("");
@@ -26,40 +16,17 @@ export default function Fines() {
   const [err, setErr] = useState("");
   const [collect, setCollect] = useState(null);
   useEffect(() => {
-    if (jwtMode) {
-      void apiResult(libraryApi.academics()).then(({ data, error }) => {
-        if (error) toast.error(error.message);
-        if (data) {
-          setCats(data.categories);
-          setBrs(data.branches);
-          setYrs(data.years);
-        }
-      });
-      return;
-    }
-    void getSupabase()
-      .from("categories")
-      .select("*")
-      .then(({ data }) => setCats(data ?? []));
-    void getSupabase()
-      .from("branches")
-      .select("*")
-      .then(({ data }) => setBrs(data ?? []));
-    void getSupabase()
-      .from("academic_years")
-      .select("*")
-      .then(({ data }) => setYrs(data ?? []));
+    void apiResult(libraryApi.academics()).then(({ data, error }) => {
+      if (error) toast.error(error.message);
+      if (data) {
+        setCats(data.categories);
+        setBrs(data.branches);
+        setYrs(data.years);
+      }
+    });
   }, []);
   const load = useCallback(async () => {
-    const { data, error } = jwtMode
-      ? await apiResult(libraryApi.fines())
-      : await getSupabase()
-          .from("fines")
-          .select(
-            "id,amount,paid,payment_mode,paid_at,transactions(book_id,due_date,books(title),profiles:member_id(name,roll_number,phone,category_id,branch_id,year_id))",
-          )
-          .order("id", { ascending: false })
-          .limit(500);
+    const { data, error } = await apiResult(libraryApi.fines());
     if (error) {
       setErr(error.message);
       return;
@@ -78,9 +45,7 @@ export default function Fines() {
   useRealtime(["fines"], () => void load(), "fines");
   async function doCollect(mode) {
     if (!collect) return;
-    const { error } = await (jwtMode
-      ? apiResult(libraryApi.collect(collect.id, mode))
-      : getSupabase().rpc("collect_fine", { p_fine: collect.id, p_mode: mode }));
+    const { error } = await apiResult(libraryApi.collect(collect.id, mode));
     if (error) return toast.error(error.message);
     toast.success(`Collected ${rupee(collect.amount)} via ${mode.toUpperCase()}`);
     setCollect(null);

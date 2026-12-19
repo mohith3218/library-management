@@ -54,3 +54,9 @@ test-results/
 *.sln
 *.sw?
 
+# Retired UI tooling and local migration artifacts
+/frontend/components.json
+/.lovable/
+/.phase1-tools/
+/.phase9-*-check-*/
+/libflow360-*-source*.zip

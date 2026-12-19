@@ -68,3 +68,9 @@ Existing MongoDB records remain in place. The PostgreSQL snapshot importer is an
 ## Credits
 
 Original project contributors include P. Dhunesh, P. Mohan and B. Harsha.
+
+## Academic project documentation
+
+The Phase 10 handover includes the 57-page report, code appendix, viva guide, 15-slide presentation, diagrams, screenshots and technical guides. See the [documentation folder](project-documentation/) or download the [complete handover ZIP](docs/LibFlow_360_Phase_10_Documentation.zip).
+
+The [handover completion record](project-documentation/PHASE_10_COMPLETION.md) identifies the original verification scope. The [subsequent verification record](docs/PHASE_10_VERIFICATION.md) contains the latest checks and remaining limitations.

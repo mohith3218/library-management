@@ -43,3 +43,7 @@
 ## Resume commands
 
 From the repository root, inspect the current branch and working tree with git status. Run npm ci, npm run build, npm run lint and npm test after resolving the installation blocker. Keep all database tests isolated. Update this file with actual results. Do not start Phase 10, push or deploy without approval.
+
+## Subsequent verification (Phase 10 follow-up)
+
+The initial real npm clean-checkout test identified a missing @testing-library/dom peer dependency. The corrected manifest and lockfile passed actual npm ci, build, backend dependency imports, 32 backend tests and 25 selected frontend tests. The original Phase 9 evidence above is historical. See PHASE_10_VERIFICATION.md for current results. The complete regression and security verification remain outstanding.

@@ -10,7 +10,8 @@
 
 ## Phase 9 verification still open
 
-- [ ] Verify a clean npm installation and the complete current regression suite.
+- [x] Verify npm ci and build from an isolated clean checkout.
+- [ ] Complete the current full regression suite.
 - [ ] Complete the remaining standalone feature and browser verification.
 - [ ] Complete the requested security work and verification.
 - [ ] Verify the hosting configuration and external integrations in an approved staging environment.
@@ -19,4 +20,4 @@ See docs/PHASE_9_PROGRESS.md for evidence and blockers. See docs/PHASE_9.md for 
 
 ## Later work
 
-Phase 10 is pending approval. Production deployment and data changes require separate approval.
+Phase 10 documentation is delivered. See docs/PHASE_10_VERIFICATION.md for the clean npm correction and latest checks. Production deployment and data changes require separate approval.

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { jwtAuth } from "@/integrations/jwt-auth";
+import { authApiMessage } from "@/integrations/auth-api-message";
 import { Spinner } from "@/lib/ui";
 import { AuthCard, Field } from "@/lib/auth-ui";
 export default function Register() {
@@ -18,13 +19,16 @@ export default function Register() {
   const [cat, setCat] = useState("");
   const [branch, setBranch] = useState("");
   const [year, setYear] = useState("");
-  const [cats, setCats] = useState([]);
   const [branches, setBranches] = useState([]);
   const [years, setYears] = useState([]);
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
   const [academics, setAcademics] = useState();
+  const [academicStatus, setAcademicStatus] = useState("loading");
+  const [academicError, setAcademicError] = useState("");
+  const [academicAttempt, setAcademicAttempt] = useState(0);
+  const cats = academics?.categories ?? [];
   useEffect(() => {
     let active = true;
     void jwtAuth
@@ -32,16 +36,24 @@ export default function Register() {
       .then((data) => {
         if (active) {
           setAcademics(data);
-          setCats(data.categories);
+          setAcademicStatus(data.categories.length ? "ready" : "empty");
         }
       })
-      .catch(() => {
-        if (active) toast.error("Academic choices could not be loaded.");
+      .catch((error) => {
+        if (active) {
+          setAcademicError(authApiMessage(error, "Academic choices could not be loaded."));
+          setAcademicStatus("error");
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [academicAttempt]);
+  function retryAcademics() {
+    setAcademicStatus("loading");
+    setAcademicError("");
+    setAcademicAttempt((attempt) => attempt + 1);
+  }
   useEffect(() => {
     setBranch("");
     setYear("");
@@ -89,8 +101,13 @@ export default function Register() {
           ? "Submitted, awaiting Chief Librarian approval. Check your inbox for a setup link."
           : "Check your inbox for a setup link if your registration was accepted.",
       );
-    } catch {
-      toast.error("Registration could not be completed. Check your details or try again later.");
+    } catch (error) {
+      toast.error(
+        authApiMessage(
+          error,
+          "Registration could not be completed. Check your details or try again later.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -157,6 +174,7 @@ export default function Register() {
               <select
                 className="input-field"
                 value={cat}
+                disabled={academicStatus !== "ready"}
                 onChange={(e) => setCat(e.target.value ? Number(e.target.value) : "")}
               >
                 <option value="">Select…</option>
@@ -167,6 +185,23 @@ export default function Register() {
                 ))}
               </select>
             </Field>
+            {academicStatus === "loading" && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Loading academic choices…
+              </p>
+            )}
+            {(academicStatus === "error" || academicStatus === "empty") && (
+              <div className="text-xs text-muted-foreground">
+                <p role="status">
+                  {academicStatus === "error"
+                    ? academicError
+                    : "No academic categories are available. Please contact the librarian."}
+                </p>
+                <button type="button" className="mt-2 text-gold underline" onClick={retryAcademics}>
+                  Retry loading academic choices
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Branch" err={errs.branch}>
                 <select
@@ -208,7 +243,10 @@ export default function Register() {
             <input className="input-field" value={f.staffId} onChange={set("staffId")} />
           </Field>
         )}
-        <button className="btn-primary w-full" disabled={busy}>
+        <button
+          className="btn-primary w-full"
+          disabled={busy || (role === "student" && academicStatus !== "ready")}
+        >
           {busy && <Spinner />} Create account
         </button>
       </form>

@@ -183,7 +183,13 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
   it("enrolls a student and requires verified email plus Chief approval for a Co-Librarian", async () => {
     const data = { name: "Synthetic Member", phone: "9000000091", password };
     const email = "enroll@example.test";
-    expect((await get("/academics")).status).toBe(200);
+    const academicResponse = await get("/academics");
+    expect(academicResponse.status).toBe(200);
+    expect(await academicResponse.json()).toEqual({
+      categories: [{ id: 1, name: "Course" }],
+      branches: [{ id: 2, category_id: 1, name: "Branch", code: "BR", active: true }],
+      years: [{ id: 3, category_id: 1, year_number: 1, label: "Year 1" }],
+    });
     expect(
       (
         await post("/register", {
@@ -248,6 +254,28 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
       (await post("/approvals/" + pending[0].id, { approve: true }, chiefHeaders)).status,
     ).toBe(204);
     await login(co);
+  });
+  it("enrolls a teacher and keeps repeated registration requests from creating duplicate accounts", async () => {
+    const email = "enroll-teacher@example.test";
+    const registration = {
+      name: "Synthetic Teacher",
+      email,
+      phone: "9000000092",
+      password,
+      programRole: "teacher",
+      rollNumber: "enroll-t",
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await post("/register", registration);
+      expect(response.status).toBe(202);
+      expect(await response.json()).toEqual({ accepted: true });
+    }
+    const users = await database.models.users.find({ email }).lean();
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ role: "teacher", status: "active" });
+    expect((await post("/login", { email, password })).status).toBe(401);
+    expect((await post("/reset", { token: await resetLink(email), password })).status).toBe(204);
+    await login(email);
   });
   it("returns generic recovery responses and consumes a reset link once, revoking all sessions", async () => {
     const email = "teacher@example.test";

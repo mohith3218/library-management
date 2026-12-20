@@ -9,6 +9,29 @@ beforeEach(() => {
 });
 
 describe("JWT response validation", () => {
+  it("rejects an HTML registration response from a static frontend fallback", async () => {
+    transport.post.mockResolvedValue({ status: 200, data: "<html>LibFlow 360</html>" });
+    const { jwtAuth } = await import("@/integrations/jwt-auth");
+    await expect(jwtAuth.register({})).rejects.toMatchObject({ code: "UNEXPECTED_API_RESPONSE" });
+    expect(transport.post).toHaveBeenCalledOnce();
+  });
+
+  it("accepts the Express registration acknowledgement", async () => {
+    transport.post.mockResolvedValue({ status: 202, data: { accepted: true } });
+    const { jwtAuth } = await import("@/integrations/jwt-auth");
+    await expect(jwtAuth.register({})).resolves.toBeUndefined();
+  });
+
+  it("rejects an academic response without lists and accepts a genuine empty response", async () => {
+    const empty = { categories: [], branches: [], years: [] };
+    transport.get
+      .mockResolvedValueOnce({ data: "<html>LibFlow 360</html>" })
+      .mockResolvedValueOnce({ data: empty });
+    const { jwtAuth } = await import("@/integrations/jwt-auth");
+    await expect(jwtAuth.academics()).rejects.toMatchObject({ code: "UNEXPECTED_API_RESPONSE" });
+    await expect(jwtAuth.academics()).resolves.toEqual(empty);
+  });
+
   it("rejects a login response without a valid access token", async () => {
     transport.post.mockResolvedValue({ data: "<html>Unexpected server response</html>" });
     const { jwtAuth } = await import("@/integrations/jwt-auth");

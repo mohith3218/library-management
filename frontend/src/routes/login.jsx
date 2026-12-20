@@ -5,6 +5,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { FieldError, Spinner } from "@/lib/ui";
 import { AuthCard } from "@/lib/auth-ui";
 import { jwtAuth, unauthorized } from "@/integrations/jwt-auth";
+import { authApiMessage } from "@/integrations/auth-api-message";
 export default function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -27,7 +28,7 @@ export default function Login() {
       toast.error(
         unauthorized(error)
           ? "Invalid email or password, or account unavailable."
-          : "Unable to sign in. Check your details or try again later.",
+          : authApiMessage(error, "Unable to sign in. Check your details or try again later."),
       );
     } finally {
       setBusy(false);

@@ -180,4 +180,34 @@ describe("MERN application routes", () => {
       }),
     );
   });
+  it("recovers the student academic dropdown after a failed API request", async () => {
+    auth.academics.mockRejectedValueOnce({ code: "ERR_NETWORK" }).mockResolvedValueOnce({
+      categories: [{ id: 1, name: "Synthetic category" }],
+      branches: [{ id: 2, category_id: 1, name: "Synthetic branch", code: "TEST" }],
+      years: [{ id: 3, category_id: 1, label: "Synthetic year" }],
+    });
+    show("/register");
+    expect(await screen.findByText(/Could not connect to the library service/)).toBeVisible();
+    expect(screen.getByLabelText("Category")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry loading academic choices" }));
+    expect(await screen.findByRole("option", { name: "Synthetic category" })).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "1" } });
+    expect(await screen.findByRole("option", { name: "Synthetic branch (TEST)" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "Synthetic year" })).toBeVisible();
+    expect(auth.academics).toHaveBeenCalledTimes(2);
+  });
+
+  it("explains genuinely empty academic settings without blocking staff registration", async () => {
+    auth.academics.mockResolvedValue({ categories: [], branches: [], years: [] });
+    show("/register");
+    expect(
+      await screen.findByText(
+        "No academic categories are available. Please contact the librarian.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Teacher" }));
+    expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+  });
 });

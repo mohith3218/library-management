@@ -16,10 +16,13 @@ let refreshRequest;
 const authPath = "/auth/jwt";
 const authError = (error) => error?.response;
 export const unauthorized = (error) => authError(error)?.status === 401;
+function unexpectedResponse(message) {
+  return Object.assign(new Error(message), { code: "UNEXPECTED_API_RESPONSE" });
+}
 function readAccessToken(response) {
   const value = response?.token;
   if (typeof value !== "string" || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(value)) {
-    throw new Error("The authentication API did not return an access token.");
+    throw unexpectedResponse("The authentication API did not return an access token.");
   }
   return value;
 }
@@ -72,7 +75,12 @@ export const jwtAuth = {
     token = undefined;
   },
   me: () => authenticated((api, headers) => api.get(authPath + "/me", { headers })),
-  register: async (data) => (await getClient()).post(authPath + "/register", data),
+  async register(data) {
+    const response = await (await getClient()).post(authPath + "/register", data);
+    if (response.status !== 202 || response.data?.accepted !== true) {
+      throw unexpectedResponse("The registration API did not confirm the request.");
+    }
+  },
   recover: async (email) => (await getClient()).post(authPath + "/recovery", { email }),
   async reset(resetToken, password) {
     const api = await getClient();
@@ -85,7 +93,13 @@ export const jwtAuth = {
     );
     token = undefined;
   },
-  academics: async () => (await (await getClient()).get(authPath + "/academics")).data,
+  async academics() {
+    const { data } = await (await getClient()).get(authPath + "/academics");
+    if (![data?.categories, data?.branches, data?.years].every(Array.isArray)) {
+      throw unexpectedResponse("The academic choices API did not return the expected lists.");
+    }
+    return data;
+  },
   approvals: () => authenticated((api, headers) => api.get(authPath + "/approvals", { headers })),
   review: (id, approve) =>
     authenticated((api, headers) =>

@@ -72,3 +72,10 @@ The Phase 10 remote synchronization was verified at commit c816e7150ca8e8fadb8f9
 The portable source ZIP is located beside the repository as LibFlow_360_MERN_Ready_To_Run.zip. The required setup guides and Windows launch helpers are included. The latest Render configuration explicitly selects the free compute plan and is prepared for the existing same-origin architecture. No account secrets or live database records are packaged. A verified first-Chief provisioning workflow on an empty database remains outstanding.
 
 The prior Phase 10 documentation archive is preserved. The final public deployment handover and live screenshots await approved deployment and live verification.
+## Full regression follow-up
+
+Every existing automated test passed across a full run and the corrected retry. Frontend: 41. Backend unit/API: 50. Isolated MongoDB: 34. Total: 125. The initial full command stopped because one MongoDB test fixture timed out; the retry then exposed a stale Express factory signature in that same test file. Both fixture issues were corrected. The individual retry passed all eight tests. The production application itself was not changed. The full npm test command has not yet been repeated as one uninterrupted invocation following the fix.
+
+Automated account, authorization, upload, realtime, validation and HTTP behavior tests are included in these passing results. Independent security assessment and live environment verification remain outstanding.
+
+Render and Atlas were visible in the signed-in browser session. The observed Render URL was https://library-management-lyfw.onrender.com/ and its root and both health endpoints returned 404. This is not a verified deployed website. No cloud configuration change or public deployment was performed by the assistant.

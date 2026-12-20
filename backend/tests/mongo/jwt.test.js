@@ -35,6 +35,7 @@ beforeAll(async () => {
   repl = await MongoMemoryReplSet.create({
     binary: { version: process.env.MONGOMS_VERSION || "8.0.18" },
     replSet: { count: 1, ip: "127.0.0.1", storageEngine: "wiredTiger" },
+    instanceOpts: [{ launchTimeout: 60_000, args: ["--wiredTigerCacheSizeGB", "0.25"] }],
   });
   database = await openMongo(mongoConfig(repl.getUri(), "libflow_jwt_test"));
   await prepareMongo(database);
@@ -71,7 +72,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   const app = createApiApp(
     readConfig({ LIBFLOW_APP_ORIGIN: origin }),
-    undefined,
     jwtRoutes(database, service, config),
   );
   await new Promise((resolve, reject) => {

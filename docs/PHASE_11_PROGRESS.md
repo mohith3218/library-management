@@ -62,3 +62,14 @@ Previously approved checkpoint 1ae371d was pushed and verified on origin/phase-9
 - Two real isolated browser sessions demonstrated book creation, editing and archival. The second tab automatically refreshed after each committed change, without manual navigation or reload. No application source changes were required.
 - No cloud resources or public deployment created. The full regression and security prerequisites remain incomplete.
 Next action: full regression and dedicated security verification remain pending. Obtain the user's approval to publish the new local package/launcher changes. After the required quality gate is complete, ask the user to authenticate in Atlas and Render and approve cloud resource creation and public deployment. No live URL or final live documentation ZIP exists yet.
+
+## Full regression continuation
+
+- Published branch was synchronized at 6b26fcf.
+- Actual full npm test run: all 41 frontend tests passed, all 50 backend tests passed, and 26 MongoDB integration tests passed. The remaining 8 tests in one suite were skipped because its MongoMemoryReplSet failed to start within the default 10 seconds. The full command exited with code 1.
+- Adjusted only the affected test fixture to match the other MongoDB suites' 0.25 GB cache and allow a 60-second instance startup. Retrying the failed suite; no application authorization or business logic changed.
+- Render and Atlas accounts were visible in the user's Chrome session. Atlas sign-in has completed. No resource creation or public deployment was performed. Free resource creation confirmation requested separately. The dashboard tab changed during inspection, so one ambiguous UI click was rejected automatically and was not retried against the wrong tab.
+- The first retry started MongoDB successfully but showed the JWT HTTP test harness still supplied an obsolete three-argument createApiApp call. Removed the obsolete undefined router argument to match the current Express factory. No application code changed.
+- Final targeted retry: 8/8 tests passed, exit 0. Across the full run and corrected retry, every current automated test passed: 41 frontend + 50 backend + 34 MongoDB = 125. The initial npm test command exited 1; it was not rerun in a single invocation after the test-only fix.
+- Existing passing automated coverage includes account workflows, session handling, role restrictions, request validation, CORS/CSRF-related cases, rate-limit behavior, upload cases, realtime behavior and API headers. A separate independent security assessment and hosted verification remain incomplete.
+- A Render service URL visible in the user's Chrome session, https://library-management-lyfw.onrender.com/, returned HTTP 404 for the homepage, liveness and readiness when checked. No live deployment is verified. The user must confirm the actual Atlas resource/service branch and complete private environment setup.

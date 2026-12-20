@@ -74,3 +74,7 @@ Original project contributors include P. Dhunesh, P. Mohan and B. Harsha.
 The Phase 10 handover includes the 57-page report, code appendix, viva guide, 15-slide presentation, diagrams, screenshots and technical guides. See the [documentation folder](project-documentation/) or download the [complete handover ZIP](docs/LibFlow_360_Phase_10_Documentation.zip).
 
 The [handover completion record](project-documentation/PHASE_10_COMPLETION.md) identifies the original verification scope. The [subsequent verification record](docs/PHASE_10_VERIFICATION.md) contains the latest checks and remaining limitations.
+
+## Windows launch helpers
+
+Read [START_HERE.md](START_HERE.md) and [INSTALL_WINDOWS.md](INSTALL_WINDOWS.md). CHECK_REQUIREMENTS.bat verifies the required Node version, npm and key files in the current project directory. After installing dependencies and completing the local configuration, START_LIBFLOW.bat starts the existing npm development command. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for common setup problems.

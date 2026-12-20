@@ -51,3 +51,14 @@ Next: finish the remaining verification through an authorized quality process. A
 
 Resume: finish the outstanding verification in an authorized process, then obtain the hosting account authentication and explicit approval for the intended public deployment. There is no public URL yet.
 Previously approved checkpoint 1ae371d was pushed and verified on origin/phase-9-finalization. The new Render free-plan correction and additional verification are recorded as a subsequent local checkpoint pending publication approval.
+
+## Phase 11 latest continuation checkpoint
+
+- Starting application revision e6e565b.
+- Verified the earlier portable source archive existed. Refreshed it to include the existing Render free-plan correction, Windows setup guides and both requested launch helpers.
+- Source archive LibFlow_360_MERN_Ready_To_Run.zip is stored beside the repository. 128 files, 747424 bytes, SHA-256 82c31753cb7bfa07eb908f4f07a0820d43eb88255e786144a4385347a80d2ec3. Archive integrity and required paths passed. Credential template entries remain blank and dependency caches, private environment files and old archives are excluded.
+- Fresh recipient extraction completed successfully. CHECK_REQUIREMENTS.bat passed with Node v26.15.0/npm 11.21.3. npm ci installed 466 packages and warned about bcrypt's install script. Production build passed. Lint passed with 0 errors and 1 existing Fast Refresh warning.
+- Started the actual Express server entry from the extracted source, using a temporary isolated MongoDB replica set. Liveness and readiness returned 200, the frontend returned 200, a direct SPA route returned 200, and the PWA manifest was served successfully. The process and database were stopped and the temporary extraction removed. The START_LIBFLOW.bat helper was packaged, but this run used the production server entry rather than its development launcher.
+- Two real isolated browser sessions demonstrated book creation, editing and archival. The second tab automatically refreshed after each committed change, without manual navigation or reload. No application source changes were required.
+- No cloud resources or public deployment created. The full regression and security prerequisites remain incomplete.
+Next action: full regression and dedicated security verification remain pending. Obtain the user's approval to publish the new local package/launcher changes. After the required quality gate is complete, ask the user to authenticate in Atlas and Render and approve cloud resource creation and public deployment. No live URL or final live documentation ZIP exists yet.

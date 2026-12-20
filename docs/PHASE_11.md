@@ -51,3 +51,24 @@ The user requires full regression, role verification and completion of critical 
 The existing Phase 10 documentation remains downloadable from docs/LibFlow_360_Phase_10_Documentation.zip. The Phase 11 evidence and checkpoints are local pending separate Git approval.
 
 The Phase 10 remote synchronization was verified at commit c816e7150ca8e8fadb8f99cb8e6571c4c0bf2630. The three cover evidence files are located in docs/phase11-evidence/. These are isolated-browser captures, not public deployment images.
+
+## Latest continuation results
+
+| Check | Result |
+| --- | --- |
+| Portable package | 128 files; 747424 bytes; SHA-256 82c31753cb7bfa07eb908f4f07a0820d43eb88255e786144a4385347a80d2ec3 |
+| New recipient extraction | Passed |
+| Windows prerequisites batch checker | Passed |
+| Clean npm ci and production build | Passed |
+| Lint | Zero errors and one warning |
+| Actual isolated Express startup from extracted source | Passed |
+| Health, React home, SPA fallback, PWA manifest | HTTP 200 |
+| Book catalogue creation, update, archival | Passed through the browser |
+| Second-browser realtime refresh | Passed after all three catalogue changes |
+| Additional targeted database regressions from prior checkpoint | 11 passed, 15 skipped |
+| Full regression and dedicated security verification | Incomplete |
+| Atlas and Render public deployment | Not performed |
+
+The portable source ZIP is located beside the repository as LibFlow_360_MERN_Ready_To_Run.zip. The required setup guides and Windows launch helpers are included. The latest Render configuration explicitly selects the free compute plan and is prepared for the existing same-origin architecture. No account secrets or live database records are packaged. A verified first-Chief provisioning workflow on an empty database remains outstanding.
+
+The prior Phase 10 documentation archive is preserved. The final public deployment handover and live screenshots await approved deployment and live verification.

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 import { FieldError, Spinner } from "@/lib/ui";
@@ -13,6 +13,19 @@ export default function Login() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errs, setErrs] = useState({});
+  const [authOptions, setAuthOptions] = useState(null);
+  useEffect(() => {
+    let active = true;
+    void jwtAuth
+      .options()
+      .then((data) => {
+        if (active) setAuthOptions(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   async function submit(e) {
     e.preventDefault();
     const er = {};
@@ -80,8 +93,11 @@ export default function Login() {
         </button>
       </form>
       <p className="mt-4 text-xs text-muted-foreground">
-        New accounts must complete the emailed setup link before signing in. Co-Librarians also need
-        Chief Librarian approval.
+        {authOptions?.emailVerificationRequired &&
+          "New accounts must complete the emailed setup link before signing in. "}
+        {authOptions?.emailVerificationRequired === false &&
+          "Sign in with your registered email and password. "}
+        Co-Librarians need Chief Librarian approval.
       </p>
       <div className="mt-4 flex flex-wrap justify-between gap-2 text-sm">
         <Link to="/forgot" className="text-gold hover:underline">

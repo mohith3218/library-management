@@ -85,7 +85,7 @@ export default function Register() {
     if (Object.keys(er).length) return;
     setBusy(true);
     try {
-      await jwtAuth.register({
+      const { emailVerificationRequired } = await jwtAuth.register({
         email: f.email.trim(),
         password: f.password,
         name: f.name.trim(),
@@ -96,11 +96,19 @@ export default function Register() {
           ? { categoryId: cat, branchId: branch, yearId: year, session: f.session }
           : {}),
       });
-      setDone(
-        role === "co_librarian"
-          ? "Registration submitted. If accepted, complete the emailed setup link and obtain Chief Librarian approval before signing in."
-          : "Registration submitted. If accepted, complete the emailed setup link to activate your account before signing in.",
-      );
+      if (emailVerificationRequired) {
+        setDone(
+          role === "co_librarian"
+            ? "Registration submitted. If accepted, complete the emailed setup link and obtain Chief Librarian approval before signing in."
+            : "Registration submitted. If accepted, complete the emailed setup link to activate your account before signing in.",
+        );
+      } else {
+        setDone(
+          role === "co_librarian"
+            ? "Registration submitted. If accepted, wait for Chief Librarian approval before signing in with your email and password."
+            : "Registration submitted. If accepted, you can sign in with your email and password.",
+        );
+      }
     } catch (error) {
       toast.error(
         authApiMessage(

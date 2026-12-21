@@ -19,7 +19,22 @@ describe("JWT response validation", () => {
   it("accepts the Express registration acknowledgement", async () => {
     transport.post.mockResolvedValue({ status: 202, data: { accepted: true } });
     const { jwtAuth } = await import("@/integrations/jwt-auth");
-    await expect(jwtAuth.register({})).resolves.toBeUndefined();
+    await expect(jwtAuth.register({})).resolves.toEqual({ emailVerificationRequired: true });
+  });
+  it("reads password-only acknowledgements and public authentication options", async () => {
+    transport.post.mockResolvedValue({
+      status: 202,
+      data: { accepted: true, emailVerificationRequired: false },
+    });
+    transport.get.mockResolvedValue({
+      data: { emailVerificationRequired: false, emailRecoveryAvailable: false },
+    });
+    const { jwtAuth } = await import("@/integrations/jwt-auth");
+    await expect(jwtAuth.register({})).resolves.toEqual({ emailVerificationRequired: false });
+    await expect(jwtAuth.options()).resolves.toEqual({
+      emailVerificationRequired: false,
+      emailRecoveryAvailable: false,
+    });
   });
 
   it("rejects an academic response without lists and accepts a genuine empty response", async () => {

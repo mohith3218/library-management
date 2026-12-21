@@ -43,7 +43,9 @@ To stop both development servers, press Ctrl+C in the terminal. You can also dou
 
 ## 5. Chief Librarian account
 
-The public registration screen offers Student, Teacher and Co-Librarian accounts. To enroll the initial Chief Librarian, an authorized maintainer can set `LIBFLOW_BOOTSTRAP_CHIEF=true`, `LIBFLOW_BOOTSTRAP_CHIEF_EMAIL` (an unused address under the intended administrator's control), and `LIBFLOW_BOOTSTRAP_CHIEF_NAME` in the private backend environment, then start the server. Existing Chief accounts and previously completed enrollment cause the setup to be skipped. An address already belonging to another account cannot be promoted by this process. The server sends the normal one-time setup link and the Chief must set a password through that link before signing in. Production requires configured SMTP; local preview mail is written privately to `backend/mail-preview/`. After the initial setup, remove the three enrollment variables or set the flag to `false`. No default password is supplied.
+The public registration screen offers Student, Teacher and Co-Librarian accounts. Set `LIBFLOW_AUTH_ACTIVATION_MODE=password` in the private backend environment for normal email-and-password login without email delivery. Existing and new self-registered accounts with a stored password can sign in when their roles and account status allow it; Co-Librarians still need Chief approval. Email addresses in password mode have not been verified. If SMTP is unavailable, email recovery and administrator actions that require an emailed setup or reset link are unavailable.
+
+To enroll the initial Chief Librarian, an authorized maintainer can set `LIBFLOW_BOOTSTRAP_CHIEF=true`, `LIBFLOW_BOOTSTRAP_CHIEF_EMAIL` (an unused address), and `LIBFLOW_BOOTSTRAP_CHIEF_NAME`. For password mode, also set `LIBFLOW_BOOTSTRAP_CHIEF_PASSWORD` to a unique strong password of at least 15 characters and at most 72 UTF-8 bytes, then start the server. For email mode, the Chief must instead complete the emailed setup link; production email-mode enrollment requires SMTP. Existing Chief accounts and previously completed enrollment cause the setup to be skipped. An email already belonging to another account cannot be promoted. After successful setup, remove the initial Chief enrollment variables, including the private password. No default password is supplied.
 
 ## 6. Additional commands
 
@@ -55,7 +57,7 @@ Build creates frontend/dist. Once the required backend configuration exists, npm
 
 ## Verification and known limitations
 
-See docs/PHASE_11_PROGRESS.md for current deployment and authentication verification. The full local regression suite passed 133 tests across the frontend, backend and isolated MongoDB databases. The production build passed and lint reported zero errors and one existing Fast Refresh warning. The earlier public MERN deployment was verified for API connectivity and registration acknowledgements; the initial Chief enrollment and real email delivery require separate deployment and live verification. This package can be used for local development and evaluation.
+See docs/PHASE_11_PROGRESS.md for current deployment and authentication verification. The full local regression suite passed 137 tests across the frontend, backend and isolated MongoDB databases, including password-only enrollment and sign-in. The production build passed and lint reported zero errors and one existing Fast Refresh warning. The earlier public MERN deployment was verified for API connectivity and registration acknowledgements; the updated password-only deployment and initial Chief enrollment require live verification. This package can be used for local development and evaluation.
 
 Original contributors: P. Dhunesh, P. Mohan and B. Harsha.
 

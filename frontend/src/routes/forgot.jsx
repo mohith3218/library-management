@@ -46,11 +46,13 @@ export default function Forgot() {
         await jwtAuth.recover(email);
         setDone("If the account is eligible, a link will arrive by email.");
       }
-    } catch {
+    } catch (error) {
       toast.error(
-        token
-          ? "Unable to set your password. Try requesting a fresh link."
-          : "Unable to request recovery. Try again later.",
+        error?.response?.data?.code === "RECOVERY_UNAVAILABLE"
+          ? "Email password recovery is unavailable. Contact the librarian."
+          : token
+            ? "Unable to set your password. Try requesting a fresh link."
+            : "Unable to request recovery. Try again later.",
       );
     } finally {
       setBusy(false);

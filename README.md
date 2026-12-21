@@ -18,7 +18,8 @@ Run these commands from the directory containing this README:
 
 Set the application values described in backend/.env.example in backend/.env.local. The database must be a replica set. Mail defaults to preview mode and writes .eml files locally. SMTP and Cloudinary are optional integrations.
 
-For a database that has never had a Chief Librarian, an authorized maintainer can use the one-time server-only enrollment described in [START_HERE.md](START_HERE.md#5-chief-librarian-account). Account email setup and the existing approval rules remain required.
+For a database that has never had a Chief Librarian, an authorized maintainer can use the one-time server-only enrollment described in [START_HERE.md](START_HERE.md#5-chief-librarian-account). Email setup remains required in email mode, and the existing approval rules apply in both modes.
+For environments without an email provider, `LIBFLOW_AUTH_ACTIVATION_MODE=password` enables normal password registration and sign-in while preserving account status and Chief Librarian approval rules. Configure the initial Chief password privately and remove the setup variables after enrollment. Email verification remains available in the default email mode.
 
 ## Run locally
 

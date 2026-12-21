@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { body, matchedData, param } from "express-validator";
-import { passwordFits } from "../auth/jwt-service.js";
+import { authOptions, passwordFits } from "../auth/jwt-service.js";
 import { jsonBody, validate } from "../middleware/validation.js";
 import { chief, jwtSession, sameOrigin, viewer } from "../middleware/jwt-session.js";
 import { mongoCatalogueRepository } from "../models/mongo-catalogue-repository.js";
@@ -29,6 +29,7 @@ export function jwtRoutes(database, auth, config) {
   const { models } = database;
   const catalogue = mongoCatalogueRepository(database);
   const mount = "/auth/jwt";
+  const options = authOptions(config);
   const cookieName = config.secure ? "__Host-libflow_refresh" : "libflow_dev_refresh";
   const cookie = { httpOnly: true, secure: config.secure, sameSite: "strict", path: "/" };
   const readCookie = (req) => {
@@ -55,6 +56,7 @@ export function jwtRoutes(database, auth, config) {
       },
     });
   router.use(mount, sameOrigin(config.origin));
+  router.get(mount + "/options", throttle(120), (_req, res) => res.json(options));
   router.post(
     mount + "/register",
     throttle(12),
@@ -74,7 +76,9 @@ export function jwtRoutes(database, auth, config) {
     validate,
     async (req, res) => {
       await auth.register(matchedData(req));
-      res.status(202).json({ accepted: true });
+      res
+        .status(202)
+        .json({ accepted: true, emailVerificationRequired: options.emailVerificationRequired });
     },
   );
   router.post(
@@ -96,6 +100,12 @@ export function jwtRoutes(database, auth, config) {
     res.clearCookie(cookieName, cookie).sendStatus(204);
   });
   router.post(mount + "/recovery", throttle(8), jsonBody, [email], validate, (req, res) => {
+    if (!options.emailRecoveryAvailable)
+      throw new ApiError(
+        503,
+        "RECOVERY_UNAVAILABLE",
+        "Email password recovery is unavailable. Contact the librarian.",
+      );
     const data = matchedData(req);
     res.status(202).json({ accepted: true });
     void auth

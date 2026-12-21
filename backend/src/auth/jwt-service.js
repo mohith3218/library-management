@@ -16,7 +16,28 @@ export const passwordFits = (value) => !value.includes("\0") && Buffer.byteLengt
 const verifiedEmail = (value) => value.trim().toLowerCase();
 const emailCollation = { locale: "en", strength: 2 };
 const chiefEnrollmentMarker = "chief-enrollment-v1";
+export function authOptions(config) {
+  const emailVerificationRequired = config.activationMode !== "password";
+  return {
+    emailVerificationRequired,
+    emailRecoveryAvailable: emailVerificationRequired || config.mailMode === "smtp",
+  };
+}
 export async function jwtService({ db, models }, auth, config) {
+  const { emailVerificationRequired, emailRecoveryAvailable } = authOptions(config);
+  // Password-only enrollment accepts stored password credentials without marking an email verified.
+  const activeCredential = emailVerificationRequired
+    ? { verified: true }
+    : { hash: { $type: "string" } };
+  const requireRecovery = () => {
+    if (!emailRecoveryAvailable) {
+      throw new ApiError(
+        503,
+        "RECOVERY_UNAVAILABLE",
+        "Email password recovery is unavailable. Contact the librarian.",
+      );
+    }
+  };
   const dummyHash = await bcrypt.hash(randomToken(), config.bcryptCost);
   const lookup = (email) =>
     models.users
@@ -36,7 +57,7 @@ export async function jwtService({ db, models }, auth, config) {
       models.users
         .findOne({ _id: userId, status: "active", mustChangePassword: false, archivedAt: null })
         .lean(),
-      auth.credentials.exists({ _id: userId, verified: true, version }),
+      auth.credentials.exists({ _id: userId, ...activeCredential, version }),
     ]);
     if (!profile?.role || !credential) throw invalid();
     return profile;
@@ -74,6 +95,7 @@ export async function jwtService({ db, models }, auth, config) {
     };
   }
   async function requestLink(email) {
+    requireRecovery();
     const profile = await lookup(email);
     if (
       !profile ||
@@ -110,8 +132,13 @@ export async function jwtService({ db, models }, auth, config) {
   }
   return {
     requestLink,
-    async bootstrapChief({ email, name }) {
+    async bootstrapChief({ email, name, password }) {
       const address = verifiedEmail(email);
+      if (
+        !emailVerificationRequired &&
+        (typeof password !== "string" || password.length < 15 || !passwordFits(password))
+      )
+        throw new Error("Configure a valid initial Chief Librarian password.");
       const existingChief = { $or: [{ role: "librarian" }, { requestedRole: "librarian" }] };
       let result;
       try {
@@ -137,12 +164,15 @@ export async function jwtService({ db, models }, auth, config) {
                 email: address,
                 role: "librarian",
                 status: "active",
-                mustChangePassword: true,
+                mustChangePassword: emailVerificationRequired,
               },
             ],
             { session },
           );
-          await auth.credentials.create([{ _id: id }], { session });
+          const hash = emailVerificationRequired
+            ? null
+            : await bcrypt.hash(password, config.bcryptCost);
+          await auth.credentials.create([{ _id: id, hash }], { session });
           await writeAudit(models, null, "chief.enrolled", id, session);
           return "created";
         });
@@ -150,7 +180,7 @@ export async function jwtService({ db, models }, auth, config) {
         if (error?.code !== 11000) throw error;
         return "conflict";
       }
-      if (result === "created") {
+      if (result === "created" && emailVerificationRequired) {
         await requestLink(address).catch(() =>
           console.error("Initial Chief Librarian email setup could not be requested."),
         );
@@ -158,6 +188,7 @@ export async function jwtService({ db, models }, auth, config) {
       return result;
     },
     async inviteMember(actor, input) {
+      requireRecovery();
       const id = randomUUID();
       const email = verifiedEmail(input.email);
       try {
@@ -212,6 +243,7 @@ export async function jwtService({ db, models }, auth, config) {
           );
         }
         if (action === "reset") {
+          requireRecovery();
           if (target.status !== "active")
             throw new ApiError(
               409,
@@ -350,7 +382,7 @@ export async function jwtService({ db, models }, auth, config) {
         if (error && typeof error === "object" && "code" in error && error.code === 11000) return;
         throw error;
       }
-      await requestLink(email);
+      if (emailVerificationRequired) await requestLink(email);
     },
     async reset(token, password) {
       const hash = await bcrypt.hash(password, config.bcryptCost);
@@ -392,7 +424,7 @@ export async function jwtService({ db, models }, auth, config) {
     },
     async changePassword(userId, oldPassword, newPassword) {
       const credential = await auth.credentials
-        .findOne({ _id: userId, verified: true })
+        .findOne({ _id: userId, ...activeCredential })
         .select("+hash")
         .lean();
       const matches = await bcrypt.compare(oldPassword, credential?.hash || dummyHash);
@@ -421,7 +453,7 @@ export async function jwtService({ db, models }, auth, config) {
       if (
         !matches ||
         !credential?.hash ||
-        !credential.verified ||
+        (emailVerificationRequired && !credential.verified) ||
         profile?.archivedAt ||
         profile?.status !== "active" ||
         !profile.role ||

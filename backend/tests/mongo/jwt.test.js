@@ -202,6 +202,174 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
       name: "Synthetic Chief",
     });
     expect(() => jwtConfig({ ...enrollment, NODE_ENV: "production" })).toThrow(/requires SMTP/);
+    const passwordEnrollment = {
+      ...enrollment,
+      NODE_ENV: "production",
+      LIBFLOW_AUTH_ACTIVATION_MODE: "password",
+    };
+    expect(() => jwtConfig(passwordEnrollment)).toThrow(/initial Chief Librarian password/);
+    const configured = jwtConfig({
+      ...passwordEnrollment,
+      LIBFLOW_BOOTSTRAP_CHIEF_PASSWORD: password,
+    });
+    expect(configured.activationMode).toBe("password");
+    expect(configured.chiefEnrollment.password === password).toBe(true);
+  });
+  it("supports existing and new password registrations without email while preserving approval and account restrictions", async () => {
+    const isolated = await openMongo(mongoConfig(repl.getUri(), "libflow_password_mode_test"));
+    let httpServer;
+    try {
+      await prepareMongo(isolated);
+      const authModels = await jwtModels(isolated.db);
+      const legacy = await jwtService(isolated, authModels, config);
+      const teacherEmail = "password-old-teacher@example.test";
+      await legacy.register({
+        email: teacherEmail,
+        password,
+        programRole: "teacher",
+        name: "Synthetic Teacher",
+        phone: "9000000111",
+        rollNumber: "P-OLD",
+      });
+      const oldProfile = await isolated.models.users.findOne({ email: teacherEmail }).lean();
+      expect((await authModels.credentials.findById(oldProfile._id).lean()).verified).toBe(false);
+
+      await isolated.models.categories.create({ _id: 1, name: "Synthetic category" });
+      await isolated.models.branches.create({
+        _id: 2,
+        categoryId: 1,
+        name: "Synthetic branch",
+        code: "TEST",
+        active: true,
+      });
+      await isolated.models.academicYears.create({
+        _id: 3,
+        categoryId: 1,
+        yearNumber: 1,
+        label: "Synthetic year",
+      });
+      const passwordConfig = {
+        ...config,
+        activationMode: "password",
+        mailMode: "preview",
+        sendReset: vi.fn(),
+      };
+      const auth = await jwtService(isolated, authModels, passwordConfig);
+      expect(
+        await auth.bootstrapChief({
+          email: "password-chief@example.test",
+          name: "Synthetic Chief",
+          password,
+        }),
+      ).toBe("created");
+      expect(
+        await auth.bootstrapChief({
+          email: "other-chief@example.test",
+          name: "Other Synthetic Chief",
+          password,
+        }),
+      ).toBe("already-configured");
+      const app = createApiApp(
+        readConfig({ LIBFLOW_APP_ORIGIN: origin }),
+        jwtRoutes(isolated, auth, passwordConfig),
+      );
+      await new Promise((resolve, reject) => {
+        httpServer = app.listen(0, "127.0.0.1", (error) => (error ? reject(error) : resolve()));
+      });
+      const base = "http://127.0.0.1:" + httpServer.address().port + "/api/v1/auth/jwt";
+      const request = (path, body, headers = {}) =>
+        fetch(base + path, {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "X-LibFlow-CSRF": "1",
+            "Content-Type": "application/json",
+            ...headers,
+          },
+          body: JSON.stringify(body),
+        });
+      const signIn = async (email, value = password) => {
+        const response = await request("/login", { email, password: value });
+        expect(response.status).toBe(200);
+        const { token } = await response.json();
+        const me = await fetch(base + "/me", { headers: { Authorization: "Bearer " + token } });
+        expect(me.status).toBe(200);
+        return {
+          token,
+          profile: await me.json(),
+          cookie: response.headers.get("set-cookie").split(";")[0],
+        };
+      };
+      expect(await (await fetch(base + "/options")).json()).toEqual({
+        emailVerificationRequired: false,
+        emailRecoveryAvailable: false,
+      });
+      const chief = await signIn("password-chief@example.test");
+      expect(chief.profile.role).toBe("librarian");
+      const teacher = await signIn(teacherEmail);
+      expect(teacher.profile.role).toBe("teacher");
+      expect((await authModels.credentials.findById(oldProfile._id).lean()).verified).toBe(false);
+      const studentEmail = "password-student@example.test";
+      const coEmail = "password-co@example.test";
+      const inputs = [
+        {
+          email: studentEmail,
+          programRole: "student",
+          rollNumber: "P-STU",
+          categoryId: 1,
+          branchId: 2,
+          yearId: 3,
+        },
+        { email: coEmail, programRole: "co_librarian", rollNumber: "P-CO" },
+        { email: "password-new-teacher@example.test", programRole: "teacher", rollNumber: "P-NEW" },
+      ];
+      for (const input of inputs) {
+        const response = await request("/register", {
+          ...input,
+          name: "Synthetic Member",
+          phone: "9000000112",
+          password,
+        });
+        expect(response.status).toBe(202);
+        expect(await response.json()).toEqual({ accepted: true, emailVerificationRequired: false });
+      }
+      expect((await signIn(studentEmail)).profile.role).toBe("student");
+      expect((await signIn("password-new-teacher@example.test")).profile.role).toBe("teacher");
+      expect((await request("/login", { email: coEmail, password })).status).toBe(401);
+      const chiefHeaders = { Authorization: "Bearer " + chief.token };
+      const approvals = await (await fetch(base + "/approvals", { headers: chiefHeaders })).json();
+      expect(approvals).toHaveLength(1);
+      expect(
+        (await request("/approvals/" + approvals[0].id, { approve: true }, chiefHeaders)).status,
+      ).toBe(204);
+      expect((await signIn(coEmail)).profile.role).toBe("co_librarian");
+      expect(
+        (await request("/login", { email: coEmail, password: "incorrect password" })).status,
+      ).toBe(401);
+      expect((await request("/recovery", { email: teacherEmail })).status).toBe(503);
+      expect(passwordConfig.sendReset).not.toHaveBeenCalled();
+      const resetResult = await auth
+        .manageMember(chief.profile.id, teacher.profile.id, "reset")
+        .then(
+          () => "unexpected reset",
+          (error) => error.code,
+        );
+      expect(resetResult).toBe("RECOVERY_UNAVAILABLE");
+      await auth.changePassword(teacher.profile.id, password, replacement);
+      const changed = await signIn(teacherEmail, replacement);
+      expect((await request("/refresh", {}, { Cookie: changed.cookie })).status).toBe(200);
+      await auth.manageMember(chief.profile.id, teacher.profile.id, "suspended");
+      expect((await request("/login", { email: teacherEmail, password: replacement })).status).toBe(
+        401,
+      );
+      expect(
+        (await fetch(base + "/me", { headers: { Authorization: "Bearer " + changed.token } }))
+          .status,
+      ).toBe(401);
+    } finally {
+      if (httpServer) await new Promise((resolve) => httpServer.close(resolve));
+      await isolated.db.close();
+    }
   });
   it("authenticates all roles and restricts owner and Chief Librarian resources", async () => {
     for (const role of roles) {
@@ -364,7 +532,7 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await post("/register", registration);
       expect(response.status).toBe(202);
-      expect(await response.json()).toEqual({ accepted: true });
+      expect(await response.json()).toEqual({ accepted: true, emailVerificationRequired: true });
     }
     const users = await database.models.users.find({ email }).lean();
     expect(users).toHaveLength(1);

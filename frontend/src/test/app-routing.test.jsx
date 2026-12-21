@@ -3,9 +3,9 @@ import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router-do
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "@/router";
 import { NotFound } from "@/route-layout";
-const auth = vi.hoisted(() => ({ me: vi.fn() }));
+const auth = vi.hoisted(() => ({ me: vi.fn(), options: vi.fn() }));
 vi.mock("@/integrations/jwt-auth", () => ({
-  jwtAuth: { me: auth.me },
+  jwtAuth: auth,
   unauthorized: (error) => error?.message === "No session",
 }));
 const pages = [
@@ -31,6 +31,10 @@ const pages = [
 describe("LibFlow 360 routing", () => {
   beforeEach(() => {
     auth.me.mockRejectedValue(new Error("No session"));
+    auth.options.mockResolvedValue({
+      emailVerificationRequired: true,
+      emailRecoveryAvailable: true,
+    });
   });
   it.each(pages)("resolves the page at %s", async (path) => {
     const route = matchRoutes(routes, path)?.at(-1)?.route;

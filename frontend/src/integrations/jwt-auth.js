@@ -80,6 +80,16 @@ export const jwtAuth = {
     if (response.status !== 202 || response.data?.accepted !== true) {
       throw unexpectedResponse("The registration API did not confirm the request.");
     }
+    return { emailVerificationRequired: response.data.emailVerificationRequired !== false };
+  },
+  async options() {
+    const { data } = await (await getClient()).get(authPath + "/options");
+    if (
+      typeof data?.emailVerificationRequired !== "boolean" ||
+      typeof data?.emailRecoveryAvailable !== "boolean"
+    )
+      throw unexpectedResponse("The authentication API did not return its account options.");
+    return data;
   },
   recover: async (email) => (await getClient()).post(authPath + "/recovery", { email }),
   async reset(resetToken, password) {

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "libflow360-";
-const CACHE = `${CACHE_PREFIX}spa-v5`;
+const CACHE = `${CACHE_PREFIX}spa-v6`;
 const SHELL = "/";
 const STATIC_FILES = new Set([
   "/favicon.png",

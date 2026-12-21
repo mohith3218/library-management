@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({
   reset: vi.fn(),
   academics: vi.fn(),
   register: vi.fn(),
+  options: vi.fn(),
 }));
 const noSession = new Error("No session");
 vi.mock("@/integrations/library-socket", () => ({
@@ -44,6 +45,7 @@ const show = (path) => {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  auth.options.mockResolvedValue({ emailVerificationRequired: true, emailRecoveryAvailable: true });
   library.profile.mockResolvedValue(student);
   library.unread.mockResolvedValue({ count: 0 });
   for (const loader of [library.myLoans, library.myFines, library.announcements, library.approvals])
@@ -64,7 +66,9 @@ describe("MERN application routes", () => {
     auth.login.mockResolvedValue(undefined);
     auth.logout.mockResolvedValue(undefined);
     show("/login");
-    expect(screen.getByText(/New accounts must complete the emailed setup link/)).toBeVisible();
+    expect(
+      await screen.findByText(/New accounts must complete the emailed setup link/),
+    ).toBeVisible();
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "student@example.test" } });
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "synthetic passphrase" },
@@ -153,7 +157,7 @@ describe("MERN application routes", () => {
   });
   it("submits Co-Librarian enrollment without legacy recovery fields", async () => {
     auth.academics.mockResolvedValue({ categories: [], branches: [], years: [] });
-    auth.register.mockResolvedValue(undefined);
+    auth.register.mockResolvedValue({ emailVerificationRequired: true });
     show("/register");
     fireEvent.click(screen.getByRole("button", { name: "Co-Librarian" }));
     const fields = {
@@ -180,6 +184,39 @@ describe("MERN application routes", () => {
         rollNumber: fields["Staff ID"],
       }),
     );
+  });
+  it("explains normal password login when email verification is disabled", async () => {
+    auth.options.mockResolvedValue({
+      emailVerificationRequired: false,
+      emailRecoveryAvailable: false,
+    });
+    show("/login");
+    expect(
+      await screen.findByText(/Sign in with your registered email and password/),
+    ).toBeVisible();
+    expect(screen.queryByText(/New accounts must complete the emailed setup link/)).toBeNull();
+  });
+  it("shows normal sign-in instructions after password-only teacher registration", async () => {
+    auth.academics.mockResolvedValue({ categories: [], branches: [], years: [] });
+    auth.register.mockResolvedValue({ emailVerificationRequired: false });
+    show("/register");
+    fireEvent.click(screen.getByRole("button", { name: "Teacher" }));
+    const values = {
+      "Full name": "Synthetic Teacher",
+      Email: "teacher-new@example.test",
+      "Mobile (10 digits)": "9000000000",
+      "Password (min 15)": "synthetic passphrase",
+      "Staff ID": "TEST-TEACHER",
+    };
+    for (const [label, value] of Object.entries(values)) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(
+      await screen.findByText(
+        "Registration submitted. If accepted, you can sign in with your email and password.",
+      ),
+    ).toBeVisible();
   });
   it("recovers the student academic dropdown after a failed API request", async () => {
     auth.academics.mockRejectedValueOnce({ code: "ERR_NETWORK" }).mockResolvedValueOnce({

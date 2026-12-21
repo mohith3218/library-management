@@ -1,6 +1,6 @@
 # Start here - LibFlow 360 (Windows)
 
-This archive contains the LibFlow 360 MERN source at application baseline e6e565b. It needs Node.js, npm and your own MongoDB replica set. It contains no database records or preconfigured account credentials.
+This archive contains the LibFlow 360 MERN source. The packaged Git revision is recorded in MANIFEST.txt. It needs Node.js, npm and your own MongoDB replica set. It contains no database records or preconfigured account credentials.
 
 ## 1. Install Node.js
 
@@ -43,7 +43,7 @@ To stop both development servers, press Ctrl+C in the terminal. You can also dou
 
 ## 5. Chief Librarian account
 
-The existing public registration screen offers Student, Teacher and Co-Librarian accounts. Chief Librarian is not a public registration choice, and no default account or password is shipped. A previously authorized database can retain its existing Chief account. For a completely empty database, first-Chief provisioning has not been independently verified and needs an authorized project maintainer. The package does not include a new administrator-bootstrap process. This means a fresh database can start the application, but a first Chief Librarian account is a separate setup prerequisite for staff administration and account approval.
+The public registration screen offers Student, Teacher and Co-Librarian accounts. To enroll the initial Chief Librarian, an authorized maintainer can set `LIBFLOW_BOOTSTRAP_CHIEF=true`, `LIBFLOW_BOOTSTRAP_CHIEF_EMAIL` (an unused address under the intended administrator's control), and `LIBFLOW_BOOTSTRAP_CHIEF_NAME` in the private backend environment, then start the server. Existing Chief accounts and previously completed enrollment cause the setup to be skipped. An address already belonging to another account cannot be promoted by this process. The server sends the normal one-time setup link and the Chief must set a password through that link before signing in. Production requires configured SMTP; local preview mail is written privately to `backend/mail-preview/`. After the initial setup, remove the three enrollment variables or set the flag to `false`. No default password is supplied.
 
 ## 6. Additional commands
 
@@ -55,7 +55,7 @@ Build creates frontend/dist. Once the required backend configuration exists, npm
 
 ## Verification and known limitations
 
-See docs/PHASE_11.md for the tested application workflows and remaining limitations. The prior clean npm installation and production build passed, 18 routes and all four dashboards were checked, and local cover upload/replacement/removal passed. Full current regression and security verification remain incomplete. This package is intended for local development and evaluation. Public deployment is still pending approval and verification.
+See docs/PHASE_11_PROGRESS.md for current deployment and authentication verification. The full local regression suite passed 133 tests across the frontend, backend and isolated MongoDB databases. The production build passed and lint reported zero errors and one existing Fast Refresh warning. The earlier public MERN deployment was verified for API connectivity and registration acknowledgements; the initial Chief enrollment and real email delivery require separate deployment and live verification. This package can be used for local development and evaluation.
 
 Original contributors: P. Dhunesh, P. Mohan and B. Harsha.
 

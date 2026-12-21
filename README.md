@@ -18,6 +18,8 @@ Run these commands from the directory containing this README:
 
 Set the application values described in backend/.env.example in backend/.env.local. The database must be a replica set. Mail defaults to preview mode and writes .eml files locally. SMTP and Cloudinary are optional integrations.
 
+For a database that has never had a Chief Librarian, an authorized maintainer can use the one-time server-only enrollment described in [START_HERE.md](START_HERE.md#5-chief-librarian-account). Account email setup and the existing approval rules remain required.
+
 ## Run locally
 
     npm run dev

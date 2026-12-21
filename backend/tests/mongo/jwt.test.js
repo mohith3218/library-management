@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApiApp } from "../../src/app-base.js";
 import { jwtModels } from "../../src/auth/jwt-models.js";
 import { jwtService } from "../../src/auth/jwt-service.js";
+import { jwtConfig } from "../../src/auth/jwt-config.js";
 import { readConfig } from "../../src/config/env.js";
 import { mongoConfig, openMongo, prepareMongo } from "../../src/config/mongo.js";
 import { jwtRoutes } from "../../src/routes/jwt-routes.js";
@@ -114,7 +115,94 @@ async function resetLink(email) {
   await vi.waitFor(() => expect(mail.has(email)).toBe(true));
   return new URLSearchParams(new URL(mail.get(email)).hash.slice(1)).get("reset");
 }
+async function assertUnverifiedEnrollment(email, expected) {
+  const profile = await database.models.users.findOne({ email }).lean();
+  expect(profile).toMatchObject(expected);
+  const credential = await models.credentials.findById(profile._id).select("+hash").lean();
+  expect(Boolean(credential?.hash)).toBe(true);
+  expect(credential.verified).toBe(false);
+  expect(credential.hash === password).toBe(false);
+  expect(await bcrypt.compare(password, credential.hash)).toBe(true);
+  return profile;
+}
 describe("JWT authentication over HTTP and an isolated MongoDB replica set", () => {
+  it("permits initial Chief enrollment only once, requires email setup and leaves existing accounts intact", async () => {
+    expect(
+      await service.bootstrapChief({ email: "new-chief@example.test", name: "Synthetic Chief" }),
+    ).toBe("already-configured");
+    const isolated = await openMongo(mongoConfig(repl.getUri(), "libflow_initial_chief_test"));
+    try {
+      await prepareMongo(isolated);
+      const authModels = await jwtModels(isolated.db);
+      const auth = await jwtService(isolated, authModels, config);
+      await isolated.models.users.create({
+        _id: randomUUID(),
+        email: "existing@example.test",
+        name: "Existing Synthetic Teacher",
+        role: "teacher",
+        status: "active",
+      });
+      expect(
+        await auth.bootstrapChief({ email: "existing@example.test", name: "Synthetic Chief" }),
+      ).toBe("email-in-use");
+      expect(
+        (await isolated.models.users.findOne({ email: "existing@example.test" }).lean()).role,
+      ).toBe("teacher");
+      const outcomes = await Promise.all([
+        auth.bootstrapChief({ email: "first-chief@example.test", name: "Synthetic Chief One" }),
+        auth.bootstrapChief({ email: "second-chief@example.test", name: "Synthetic Chief Two" }),
+      ]);
+      expect(outcomes.filter((outcome) => outcome === "created")).toHaveLength(1);
+      const chiefs = await isolated.models.users.find({ role: "librarian" }).lean();
+      expect(chiefs).toHaveLength(1);
+      const chief = chiefs[0];
+      expect(chief.mustChangePassword).toBe(true);
+      const credential = await authModels.credentials.findById(chief._id).select("+hash").lean();
+      expect(credential.verified).toBe(false);
+      expect(credential.hash === null).toBe(true);
+      const preActivation = await auth.login(chief.email, password).then(
+        () => "unexpected sign-in",
+        (error) => error.code,
+      );
+      expect(preActivation).toBe("INVALID_CREDENTIALS");
+      await auth.reset(await resetLink(chief.email), password);
+      const signedIn = await auth.login(chief.email, password);
+      const profile = await auth.access(signedIn.token);
+      expect(profile).toMatchObject({
+        _id: chief._id,
+        role: "librarian",
+        status: "active",
+        mustChangePassword: false,
+      });
+      expect(await isolated.models.auditLogs.countDocuments({ action: "chief.enrolled" })).toBe(1);
+      expect(
+        await auth.bootstrapChief({
+          email: "another@example.test",
+          name: "Another Synthetic Chief",
+        }),
+      ).toBe("already-configured");
+    } finally {
+      await isolated.db.close();
+    }
+  });
+  it("requires explicit initial Chief configuration and SMTP for production enrollment", () => {
+    const env = { LIBFLOW_JWT_SECRET: secret, LIBFLOW_AUTH_ORIGIN: origin };
+    expect(jwtConfig(env).chiefEnrollment).toBeUndefined();
+    expect(() => jwtConfig({ ...env, LIBFLOW_BOOTSTRAP_CHIEF: "true" })).toThrow(
+      /valid initial Chief/,
+    );
+    const enrollment = {
+      ...env,
+      LIBFLOW_BOOTSTRAP_CHIEF: "true",
+      LIBFLOW_BOOTSTRAP_CHIEF_EMAIL: " Chief@Example.Test ",
+      LIBFLOW_BOOTSTRAP_CHIEF_NAME: "Synthetic Chief",
+    };
+    expect(jwtConfig(enrollment).chiefEnrollment).toEqual({
+      email: "chief@example.test",
+      name: "Synthetic Chief",
+    });
+    expect(() => jwtConfig({ ...enrollment, NODE_ENV: "production" })).toThrow(/requires SMTP/);
+  });
   it("authenticates all roles and restricts owner and Chief Librarian resources", async () => {
     for (const role of roles) {
       const { token, header } = await login(role + "@example.test");
@@ -226,6 +314,7 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
         })
       ).status,
     ).toBe(202);
+    await assertUnverifiedEnrollment(email, { status: "active", role: "student" });
     expect((await post("/login", { email, password })).status).toBe(401);
     expect((await post("/reset", { token: await resetLink(email), password })).status).toBe(204);
     await login(email);
@@ -240,6 +329,11 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
         })
       ).status,
     ).toBe(202);
+    const coProfile = await assertUnverifiedEnrollment(co, {
+      status: "pending",
+      role: null,
+      requestedRole: "co_librarian",
+    });
     expect((await post("/reset", { token: await resetLink(co), password })).status).toBe(204);
     expect((await post("/login", { email: co, password })).status).toBe(401);
     const chief = await login("librarian@example.test");
@@ -253,13 +347,15 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
     expect(
       (await post("/approvals/" + pending[0].id, { approve: true }, chiefHeaders)).status,
     ).toBe(204);
+    const approved = await database.models.users.findById(coProfile._id).lean();
+    expect(approved).toMatchObject({ status: "active", role: "co_librarian", requestedRole: null });
     await login(co);
   });
   it("enrolls a teacher and keeps repeated registration requests from creating duplicate accounts", async () => {
     const email = "enroll-teacher@example.test";
     const registration = {
       name: "Synthetic Teacher",
-      email,
+      email: " Enroll-Teacher@Example.Test ",
       phone: "9000000092",
       password,
       programRole: "teacher",
@@ -273,9 +369,22 @@ describe("JWT authentication over HTTP and an isolated MongoDB replica set", () 
     const users = await database.models.users.find({ email }).lean();
     expect(users).toHaveLength(1);
     expect(users[0]).toMatchObject({ role: "teacher", status: "active" });
-    expect((await post("/login", { email, password })).status).toBe(401);
+    await assertUnverifiedEnrollment(email, { role: "teacher", status: "active" });
+    const unverified = await post("/login", { email, password });
+    expect(unverified.status).toBe(401);
+    const genericError = await unverified.json();
+    expect(genericError.code).toBe("INVALID_CREDENTIALS");
+    const nonexistent = await post("/login", { email: "no-such-synthetic@example.test", password });
+    expect(nonexistent.status).toBe(401);
+    expect(await nonexistent.json()).toEqual(genericError);
     expect((await post("/reset", { token: await resetLink(email), password })).status).toBe(204);
-    await login(email);
+    const verified = await models.credentials.findById(users[0]._id).select("+hash").lean();
+    expect(verified.verified).toBe(true);
+    expect(await bcrypt.compare(password, verified.hash)).toBe(true);
+    const incorrect = await post("/login", { email, password: "incorrect password" });
+    expect(incorrect.status).toBe(401);
+    expect(await incorrect.json()).toEqual(genericError);
+    await login(" ENROLL-TEACHER@EXAMPLE.TEST ");
   });
   it("returns generic recovery responses and consumes a reset link once, revoking all sessions", async () => {
     const email = "teacher@example.test";

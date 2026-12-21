@@ -98,8 +98,8 @@ export default function Register() {
       });
       setDone(
         role === "co_librarian"
-          ? "Submitted, awaiting Chief Librarian approval. Check your inbox for a setup link."
-          : "Check your inbox for a setup link if your registration was accepted.",
+          ? "Registration submitted. If accepted, complete the emailed setup link and obtain Chief Librarian approval before signing in."
+          : "Registration submitted. If accepted, complete the emailed setup link to activate your account before signing in.",
       );
     } catch (error) {
       toast.error(

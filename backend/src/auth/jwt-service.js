@@ -15,6 +15,7 @@ const credentialsError = () =>
 export const passwordFits = (value) => !value.includes("\0") && Buffer.byteLength(value) <= 72;
 const verifiedEmail = (value) => value.trim().toLowerCase();
 const emailCollation = { locale: "en", strength: 2 };
+const chiefEnrollmentMarker = "chief-enrollment-v1";
 export async function jwtService({ db, models }, auth, config) {
   const dummyHash = await bcrypt.hash(randomToken(), config.bcryptCost);
   const lookup = (email) =>
@@ -109,6 +110,53 @@ export async function jwtService({ db, models }, auth, config) {
   }
   return {
     requestLink,
+    async bootstrapChief({ email, name }) {
+      const address = verifiedEmail(email);
+      const existingChief = { $or: [{ role: "librarian" }, { requestedRole: "librarian" }] };
+      let result;
+      try {
+        result = await db.transaction(async (session) => {
+          if (
+            (await models.users.exists(existingChief).session(session)) ||
+            (await models.counters.exists({ _id: chiefEnrollmentMarker }).session(session))
+          )
+            return "already-configured";
+          if (
+            await models.users.exists({ email: address }).collation(emailCollation).session(session)
+          ) {
+            return "email-in-use";
+          }
+          // A unique marker makes initial enrollment atomic across concurrent server starts.
+          await models.counters.create([{ _id: chiefEnrollmentMarker, value: 1 }], { session });
+          const id = randomUUID();
+          await models.users.create(
+            [
+              {
+                _id: id,
+                name,
+                email: address,
+                role: "librarian",
+                status: "active",
+                mustChangePassword: true,
+              },
+            ],
+            { session },
+          );
+          await auth.credentials.create([{ _id: id }], { session });
+          await writeAudit(models, null, "chief.enrolled", id, session);
+          return "created";
+        });
+      } catch (error) {
+        if (error?.code !== 11000) throw error;
+        return "conflict";
+      }
+      if (result === "created") {
+        await requestLink(address).catch(() =>
+          console.error("Initial Chief Librarian email setup could not be requested."),
+        );
+      }
+      return result;
+    },
     async inviteMember(actor, input) {
       const id = randomUUID();
       const email = verifiedEmail(input.email);

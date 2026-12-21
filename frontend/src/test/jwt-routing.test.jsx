@@ -64,6 +64,7 @@ describe("MERN application routes", () => {
     auth.login.mockResolvedValue(undefined);
     auth.logout.mockResolvedValue(undefined);
     show("/login");
+    expect(screen.getByText(/New accounts must complete the emailed setup link/)).toBeVisible();
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "student@example.test" } });
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "synthetic passphrase" },
@@ -169,7 +170,7 @@ describe("MERN application routes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(
       await screen.findByText(
-        "Submitted, awaiting Chief Librarian approval. Check your inbox for a setup link.",
+        "Registration submitted. If accepted, complete the emailed setup link and obtain Chief Librarian approval before signing in.",
       ),
     ).toBeVisible();
     expect(auth.register).toHaveBeenCalledWith(

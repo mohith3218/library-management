@@ -79,6 +79,10 @@ export default function Login() {
           {busy && <Spinner />} Sign in
         </button>
       </form>
+      <p className="mt-4 text-xs text-muted-foreground">
+        New accounts must complete the emailed setup link before signing in. Co-Librarians also need
+        Chief Librarian approval.
+      </p>
       <div className="mt-4 flex flex-wrap justify-between gap-2 text-sm">
         <Link to="/forgot" className="text-gold hover:underline">
           Forgot password?

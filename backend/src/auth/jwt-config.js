@@ -18,11 +18,27 @@ export function jwtConfig(env = process.env) {
     throw new Error("Configure an exact HTTPS origin, or a development loopback origin.");
   }
   const sendMail = createLibraryMailer(env);
+  let chiefEnrollment;
+  if (env.LIBFLOW_BOOTSTRAP_CHIEF === "true") {
+    const email = env.LIBFLOW_BOOTSTRAP_CHIEF_EMAIL?.trim().toLowerCase() ?? "";
+    const name = env.LIBFLOW_BOOTSTRAP_CHIEF_NAME?.trim() ?? "";
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      email.length > 320 ||
+      name.length < 2 ||
+      name.length > 160
+    )
+      throw new Error("Configure a valid initial Chief Librarian name and email.");
+    if (env.NODE_ENV === "production" && env.LIBFLOW_MAIL_MODE !== "smtp")
+      throw new Error("Production Chief Librarian enrollment requires SMTP email delivery.");
+    chiefEnrollment = { email, name };
+  }
   return {
     secret,
     origin: url.origin,
     secure,
     bcryptCost: 12,
+    chiefEnrollment,
     sendMail,
     async sendReset(email, link) {
       await sendMail({

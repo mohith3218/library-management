@@ -15,25 +15,24 @@ import { startLibraryJobs } from "./jobs/library-scheduler.js";
 
 const config = readConfig();
 const authConfig = jwtConfig();
-const database = await openMongo(
-  mongoConfig(process.env.MONGODB_URI, process.env.MONGODB_DB_NAME),
-);
+const database = await openMongo(mongoConfig(process.env.MONGODB_URI, process.env.MONGODB_DB_NAME));
 let auth;
 let coverStorage;
 try {
   await prepareMongo(database);
   coverStorage = createCoverStorage(database.models);
   auth = await jwtService(database, await jwtModels(database.db), authConfig);
+  if (authConfig.chiefEnrollment) {
+    const result = await auth.bootstrapChief(authConfig.chiefEnrollment);
+    console.log(`Initial Chief Librarian enrollment: ${result}.`);
+  }
 } catch {
   await database.db.close();
   throw new Error("Application database initialization failed.");
 }
 
 const router = jwtRoutes(database, auth, authConfig);
-router.use(
-  "/library",
-  libraryRoutes(database, auth, authConfig, coverStorage),
-);
+router.use("/library", libraryRoutes(database, auth, authConfig, coverStorage));
 const webRoot = fileURLToPath(new URL("../../frontend/dist/", import.meta.url));
 const app = createApiApp(
   {
